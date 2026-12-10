@@ -1,0 +1,51 @@
+modelo,decil,n,p_media,tasa_eventos
+R0 solo dia,0,56,0.019,0.0
+R0 solo dia,1,56,0.023,0.0
+R0 solo dia,2,55,0.075,0.018
+R0 solo dia,3,56,0.084,0.0
+R0 solo dia,4,56,0.124,0.214
+R0 solo dia,5,55,0.141,0.055
+R0 solo dia,6,56,0.206,0.357
+R0 solo dia,7,55,0.236,0.2
+R0 solo dia,8,56,0.396,0.464
+R0 solo dia,9,56,0.483,0.482
+R1 M3,0,56,0.0,0.0
+R1 M3,1,56,0.001,0.0
+R1 M3,2,55,0.002,0.0
+R1 M3,3,56,0.005,0.0
+R1 M3,4,56,0.014,0.0
+R1 M3,5,55,0.047,0.036
+R1 M3,6,56,0.146,0.179
+R1 M3,7,55,0.29,0.255
+R1 M3,8,56,0.524,0.5
+R1 M3,9,56,0.855,0.821
+R3 operador (dia+lactato),0,56,0.013,0.0
+R3 operador (dia+lactato),1,56,0.021,0.0
+R3 operador (dia+lactato),2,55,0.042,0.036
+R3 operador (dia+lactato),3,56,0.072,0.071
+R3 operador (dia+lactato),4,56,0.105,0.071
+R3 operador (dia+lactato),5,55,0.142,0.127
+R3 operador (dia+lactato),6,56,0.207,0.125
+R3 operador (dia+lactato),7,55,0.272,0.455
+R3 operador (dia+lactato),8,56,0.398,0.304
+R3 operador (dia+lactato),9,56,0.522,0.607
+R4 M3 + lactato,0,56,0.0,0.0
+R4 M3 + lactato,1,56,0.001,0.0
+R4 M3 + lactato,2,55,0.002,0.0
+R4 M3 + lactato,3,56,0.004,0.0
+R4 M3 + lactato,4,56,0.013,0.0
+R4 M3 + lactato,5,55,0.049,0.055
+R4 M3 + lactato,6,56,0.147,0.143
+R4 M3 + lactato,7,55,0.278,0.273
+R4 M3 + lactato,8,56,0.521,0.464
+R4 M3 + lactato,9,56,0.872,0.857
+R5 caja negra (M3 + dia),0,56,0.001,0.0
+R5 caja negra (M3 + dia),1,56,0.001,0.0
+R5 caja negra (M3 + dia),2,55,0.001,0.0
+R5 caja negra (M3 + dia),3,56,0.002,0.0
+R5 caja negra (M3 + dia),4,56,0.004,0.0
+R5 caja negra (M3 + dia),5,55,0.021,0.018
+R5 caja negra (M3 + dia),6,56,0.093,0.161
+R5 caja negra (M3 + dia),7,55,0.271,0.164
+R5 caja negra (M3 + dia),8,56,0.59,0.571
+R5 caja negra (M3 + dia),9,56,0.895,0.875

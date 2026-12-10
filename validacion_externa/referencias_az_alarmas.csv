@@ -1,0 +1,11 @@
+modelo,umbral,exacto,1_dia_antes,2_o_mas_antes,sin_alarma,censurados_con_alarma,censurados
+R0 solo dia,0.3,31,22,11,36,4,4
+R0 solo dia,0.5,12,6,4,78,4,4
+R1 M3,0.3,52,29,4,15,4,4
+R1 M3,0.5,56,11,1,32,3,4
+R3 operador (dia+lactato),0.3,27,25,14,34,4,4
+R3 operador (dia+lactato),0.5,19,4,5,72,3,4
+R4 M3 + lactato,0.3,52,30,3,15,4,4
+R4 M3 + lactato,0.5,56,10,2,32,3,4
+R5 caja negra (M3 + dia),0.3,61,24,3,12,4,4
+R5 caja negra (M3 + dia),0.5,61,12,1,26,3,4
