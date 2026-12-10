@@ -1,0 +1,80 @@
+{
+ "hash_modelo": "20fd08bc1487264b3483dc0900f7e396a48ff08bbcb7c8d0d67afe9778dd2754",
+ "elegibles": 21,
+ "excluidos": [
+  [
+   "EXP009_R01",
+   "menos_de_6_dias"
+  ],
+  [
+   "EXP009_R02",
+   "menos_de_6_dias"
+  ],
+  [
+   "EXP011_R02",
+   "shift_dia_3_o_antes"
+  ]
+ ],
+ "filas": 117,
+ "cultivos": 21,
+ "experimentos": 11,
+ "eventos": 11,
+ "experimentos_con_evento": 6,
+ "auc_solo_dia": 0.6938250428816467,
+ "auc_dia_vcd": 0.6775300171526587,
+ "mejora": -0.016295025728988,
+ "mejora_ic95": [
+  -0.07465658624286343,
+  0.028072470420236587
+ ],
+ "remuestreos_descartados": 2,
+ "brier_solo_dia": 0.10392415962297534,
+ "brier_dia_vcd": 0.12473057654139647,
+ "veredicto_primario": "fracaso",
+ "por_regimen": {
+  "batch": {
+   "cultivos": 16,
+   "eventos": 11,
+   "auc_solo_dia": 0.8081664098613252,
+   "auc_dia_vcd": 0.7919876733436055,
+   "mejora": -0.016178736517719616,
+   "mejora_ic95": [
+    -0.09919108669108657,
+    0.037280701754386025
+   ]
+  },
+  "fed-batch": {
+   "cultivos": 5,
+   "eventos": 0,
+   "auc": null
+  }
+ },
+ "dia_predicho": {
+  "pred_h_a": {
+   "exacto": 1,
+   "mas_menos_1": 9,
+   "n": 11
+  },
+  "pred_h_b": {
+   "exacto": 1,
+   "mas_menos_1": 7,
+   "n": 11
+  },
+  "constante": {
+   "exacto": 1,
+   "mas_menos_1": 9,
+   "n": 11
+  }
+ },
+ "constante_az": 6.0,
+ "detector_congelado": {
+  "cultivos": 21,
+  "ambos_sin_shift": 10,
+  "ambos_con_shift": 11,
+  "exacto": 11,
+  "mas_menos_1": 11,
+  "solo_etiqueta": 0,
+  "solo_detector": 0,
+  "hash_detector_coincide": false
+ }
+}
