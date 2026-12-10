@@ -140,3 +140,18 @@ temperatura): esas variables no existen en los datos externos.
 4. Solo entonces se calculan las etiquetas y predicciones en Ramm.
 5. Resultados y desviaciones (si las hay) en `RESULTADO_externa_v2.md`.
 
+## Enmienda 1 (10 dic 2026, antes de calcular nada en datos externos)
+
+Al escribir el codigo del paso 2 se corrigieron dos frases del protocolo para
+que coincidan con lo que hacen los scripts 12 y 15 de AZ. No cambian el
+criterio de exito ni ningun analisis.
+
+- La regularizacion NO se elige por validacion: se usa C = 1.0, como en los
+  scripts 12 y 15 (sin ajuste de hiperparametros).
+- Las variables transferibles son invariantes a la normalizacion min-max de AZ
+  porque el minimo de la VCD en AZ es exactamente 0 (verificado), no por la
+  transformacion en si.
+- El codigo rehusa etiquetar Ramm si no existe `MODELO_HASH.txt` (el modelo
+  congelado), para que el orden de trabajo no se pueda saltar sin querer.
+- Prueba del codigo de etiqueta: aplicado a las series diarias de AZ reproduce
+  exactamente las etiquetas del script 11 (106 de 106 cultivos).
