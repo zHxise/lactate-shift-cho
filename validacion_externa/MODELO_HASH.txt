@@ -1,0 +1,1 @@
+20fd08bc1487264b3483dc0900f7e396a48ff08bbcb7c8d0d67afe9778dd2754  modelo_transferible.joblib
