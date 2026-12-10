@@ -196,6 +196,24 @@ y la extraccion no fue ciega: hubo que leer el texto de los autores para saber
 si el articulo cumplia los criterios. Detalle, citas y desviaciones en
 `validacion_externa/RESULTADO.md`.
 
+## Validacion externa del modelo de riesgo (dic 2026) y referencias
+
+Con el protocolo fijado en git antes de calcular nada (`validacion_externa/PROTOCOLO_externa_v2.md`),
+se probo el componente transferible del modelo de riesgo diario (dia + VCD relativa, entrenado solo con AZ y
+congelado con su SHA-256) en los datos abiertos de Ramm et al. (24 cultivos CHO-K1 de 12 experimentos).
+**Resultado: fracaso segun el criterio fijado.** La mejora de AUC sobre usar solo el dia fue -0.016
+(IC 95% -0.075 a +0.028, bootstrap por experimento) con 11 eventos, todos batch. No valida ni refuta el modelo
+completo, cuyas variables no existen en esos datos. Detalle y desviaciones en
+`validacion_externa/RESULTADO_externa_v2.md`.
+
+Referencias que suele pedir un revisor, tambien con protocolo previo
+(`validacion_externa/PROTOCOLO_referencias_az.md`, resultados en `RESULTADO_referencias_az.md`), en AZ con
+validacion por cultivo: el modelo sin lactato (AUC 0.943) supera a un operador que mira el lactato medido hasta
+hoy (0.841, diferencia -0.102, IC -0.136 a -0.070); agregar el lactato a ese modelo no cambia nada (-0.001); y una
+caja negra (gradient boosting) no lo mejora dentro de la plataforma (+0.009, IC -0.008 a +0.025) y se degrada mas
+al dejar fuera un grupo de volumen (0.875 contra 0.927). Separar por filas al azar en vez de por cultivo no
+infla este modelo (0.947 contra 0.943).
+
 ## El caso de estudio
 
 **Pregunta:** ¿que determina el momento del lactate shift y el perfil de

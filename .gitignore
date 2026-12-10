@@ -29,3 +29,6 @@ examples/*_figuras/
 # fuentes de la validacion externa (PDF de articulos con copyright)
 validacion_externa/fuentes/*
 !validacion_externa/fuentes/LEEME.txt
+
+# Predicciones por cultivo-dia de AZ: derivadas del suplemento de Elsevier; no se distribuyen
+validacion_externa/predicciones_referencias_az.csv
