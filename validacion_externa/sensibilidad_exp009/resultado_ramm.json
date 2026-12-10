@@ -1,0 +1,72 @@
+{
+ "hash_modelo": "20fd08bc1487264b3483dc0900f7e396a48ff08bbcb7c8d0d67afe9778dd2754",
+ "elegibles": 23,
+ "excluidos": [
+  [
+   "EXP011_R02",
+   "shift_dia_3_o_antes"
+  ]
+ ],
+ "filas": 123,
+ "cultivos": 23,
+ "experimentos": 12,
+ "eventos": 13,
+ "experimentos_con_evento": 7,
+ "auc_solo_dia": 0.6853146853146853,
+ "auc_dia_vcd": 0.6797202797202797,
+ "mejora": -0.005594405594405605,
+ "mejora_ic95": [
+  -0.06410800970873785,
+  0.03585081869442634
+ ],
+ "remuestreos_descartados": 0,
+ "brier_solo_dia": 0.11103804540618106,
+ "brier_dia_vcd": 0.13033554936655115,
+ "veredicto_primario": "fracaso",
+ "por_regimen": {
+  "batch": {
+   "cultivos": 18,
+   "eventos": 13,
+   "auc_solo_dia": 0.7991452991452991,
+   "auc_dia_vcd": 0.7985347985347986,
+   "mejora": -0.0006105006105004973,
+   "mejora_ic95": [
+    -0.08222807017543857,
+    0.05064166666666659
+   ]
+  },
+  "fed-batch": {
+   "cultivos": 5,
+   "eventos": 0,
+   "auc": null
+  }
+ },
+ "dia_predicho": {
+  "pred_h_a": {
+   "exacto": 1,
+   "mas_menos_1": 9,
+   "n": 13
+  },
+  "pred_h_b": {
+   "exacto": 1,
+   "mas_menos_1": 7,
+   "n": 13
+  },
+  "constante": {
+   "exacto": 1,
+   "mas_menos_1": 9,
+   "n": 13
+  }
+ },
+ "constante_az": 6.0,
+ "detector_congelado": {
+  "cultivos": 23,
+  "ambos_sin_shift": 10,
+  "ambos_con_shift": 13,
+  "exacto": 13,
+  "mas_menos_1": 13,
+  "solo_etiqueta": 0,
+  "solo_detector": 0,
+  "hash_detector_coincide": false
+ }
+}
