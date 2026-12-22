@@ -134,6 +134,8 @@ def main() -> None:
 
     print("\n=== Shift por tasa especifica vs por concentracion (106 cultivos) ===")
     print(f"por concentracion (regla actual): {int(res['evento_conc'].sum())} con shift")
+    # Las dos columnas de coincidencia comparan contra el dia por CONCENTRACION,
+    # no contra D = 0. La sensibilidad de la etiqueta final a la dilucion esta en el script 11.
     resumen = []
     for D in DILUCIONES:
         col = f"dia_q_D{D:.2f}"
@@ -144,8 +146,8 @@ def main() -> None:
             "dilucion_por_dia": D,
             "con_shift": int(res[col].notna().sum()),
             "coinciden_en_ocurrencia": int((res[col].notna() == res["evento_conc"]).sum()),
-            "mismo_dia": int((dif == 0).sum()),
-            "a_1_dia": int((dif.abs() <= 1).sum()),
+            "mismo_dia_que_concentracion": int((dif == 0).sum()),
+            "a_1_dia_de_concentracion": int((dif.abs() <= 1).sum()),
             "dif_mediana": float(dif.median()) if len(dif) else np.nan,
             "shift_dentro_dias_1_4": int(dentro.sum()),
         })
@@ -173,7 +175,7 @@ def main() -> None:
             ambos = j["occurred"] & j["dq"].notna()
             dif = (j["dq"] - j["day"])[ambos]
             sens.append({"umbral": u, "dilucion_por_dia": D, "con_shift": int(s_.notna().sum()),
-                         "a_1_dia": int((dif.abs() <= 1).sum()), "comparables": int(ambos.sum())})
+                         "a_1_dia_de_concentracion": int((dif.abs() <= 1).sum()), "comparables": int(ambos.sum())})
     sens = pd.DataFrame(sens)
     sens.to_csv(TABLAS / "shift_por_tasa_umbral.csv", index=False)
     print(sens.to_string(index=False))
