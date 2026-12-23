@@ -229,8 +229,20 @@ Elsevier.** Ver [`data/raw/README.md`](data/raw/README.md) para obtenerlo,
 con verificacion por SHA-256.
 
 ```bash
-pip install -r requirements-analisis.txt      # versiones fijas del analisis
+python -m pip install -U pip setuptools wheel  # setuptools viejo no compila lifelines
+pip install -r requirements-analisis.txt -e .  # versiones fijas del analisis
+# en orden numerico y sin saltarse ninguno: cada script escribe tablas que
+# los siguientes leen, y outputs/tablas/ viene vacio
 python analysis/00_verificar_datos.py         # comprueba el archivo
+python analysis/01_exploracion.py
+python analysis/02_definicion_evento.py       # etiqueta por concentracion y refine_peak
+python analysis/03_features.py                # variables de los dias 1-4
+python analysis/04_modelado.py                # regresion, permutacion, Cox, LOSO
+python analysis/05_shap.py                    # importancias y ablacion
+python analysis/06_respuesta_auditoria.py
+python analysis/07_baseline_por_escala.py
+python analysis/08_puntos_aislados.py
+python analysis/09_receta_temperatura.py      # unos 3-4 min
 python analysis/10_tasa_especifica.py         # tasa especifica de lactato por celula
 python analysis/11_definicion_final.py        # etiqueta del shift (definicion vigente)
 python analysis/12_estado_celular.py          # tabla persona-periodo y modelo de riesgo
@@ -241,12 +253,21 @@ python analysis/16_reversibilidad_glutamina.py
 python analysis/17_modelo1_crecimiento.py     # modelo 1: sin interruptor
 python analysis/18_modelo2_dos_estados.py     # modelo 2: dos estados
 python analysis/19_figuras.py
-python docs/verificar_readme.py               # cada cifra del README contra las salidas
+python analysis/20_consumo_y_mezcla.py
+python analysis/21_modelo_kotidis.py
+python examples/validar_detector_sintetico.py  # escribe detector_sintetico.csv
+python -m pytest                               # 63 pruebas
+pip install -e ".[analysis]"                   # lifelines y shap, solo para 04 y 05
+python docs/verificar_readme.py                # cada cifra del README contra las salidas
 ```
 
 Los scripts 02 a 09 son la primera version del analisis, con otra definicion
 y otra pregunta. Se conservan como registro en
-[`docs/caso_estudio_v1.md`](docs/caso_estudio_v1.md).
+[`docs/caso_estudio_v1.md`](docs/caso_estudio_v1.md), y **sus salidas siguen
+siendo parte de lo que este README afirma**, asi que el verificador las
+necesita: por eso estan en la lista. Los scripts 23 al 42 son los analisis post
+hoc de revision y auditoria; se corren despues y no hacen falta para verificar
+el README.
 
 ### Definicion del evento
 
@@ -267,7 +288,8 @@ seguir acumulando lactato aunque cada celula ya haya cambiado de regimen.
 
 La tasa no incluye dilucion por alimentacion, porque el regimen de
 alimentacion no esta en el dataset. Con una dilucion supuesta de 2% diario,
-98 de 100 dias del shift no cambian; con 5%, 90 de 100.
+98 de 100 dias del shift no cambian; con 5%, 90 de 100 lo conservan
+(9 cambian de dia y 1 deja de tener un dia definido).
 
 Resultado: **104 cultivos, 100 con shift y 4 censurados**. C33 y C34 se
 excluyen porque nunca acumulan lactato. Dia del shift: mediana 6 (15 cultivos
@@ -562,6 +584,361 @@ elige en entrenamiento) y que la prueba de mezcla de trayectorias no podia
 discriminar. Todo esta corregido arriba. Ninguna encontro fuga de la
 etiqueta.
 
+## Analisis anadidos en revision (scripts 23 a 38)
+
+Estos analisis se corrieron DESPUES de congelar el proyecto, a peticion de
+revision. No estaban en ningun protocolo previo, asi que son post hoc y se
+reportan como tales en el manuscrito y en el Material suplementario S1.
+
+- `23_sensibilidad_definicion.py`: el umbral de caida del 10% al 30% y la
+  ventana cinetica. Entre 10% y 30% ningun cultivo cambia de dia.
+- `24_referencias_pronostico.py`: tres referencias del pronostico a 2 dias y un
+  control negativo.
+- `25_metricas_evento.py`: calibracion, curva de decision, indice C en tiempo
+  discreto y los 24 coeficientes del modelo.
+- `26_rival_receta.py`: el rival de Zalai et al. (2015), dia + distancia al
+  cambio programado de temperatura. AUC 0.745 desde el dia 4.
+- `27_parsimonia_y_rivales.py`: la escalera de parsimonia, el AUC dentro del dia
+  y el rival de solo pH. Con 4 variables se alcanza al modelo de 23.
+- `28_pregunta_operativa.py`: al final del dia 4, que cultivos seguiran
+  produciendo lactato el dia 7. AUC 0.828, VPP 0.667 marcando el 30%.
+- `29_parametros_cineticos.py`: parametros del modelo con interruptor, su
+  identificabilidad y la cota de la constante de freno en g/L.
+- `30_rivales_operativos.py`: los rivales que el operador ya tiene para esa
+  misma pregunta. La VCD del dia 4 sola llega a 0.734 y el modelo no le gana de
+  forma concluyente (+0.094, IC -0.022 a +0.212).
+- `32_consecuencia_titulo.py`: el dia del shift contra el titulo final del
+  anticuerpo, que esta en el mismo archivo. **Resultado negativo**: la
+  asociacion cruda es 0.278 (IC 0.072 a 0.473), cambia de signo entre grupos de
+  volumen (-0.668 en uno, +0.509 en otro) y cae a **0.038 (IC -0.191 a 0.268)**
+  al descontar la duracion del cultivo y el grupo. Al puntaje del dia 4 le pasa
+  igual: -0.238 crudo, +0.016 ajustado. Es un efecto de Simpson del producto, la
+  escala y la duracion. **Dentro de una plataforma, el dia del shift no lleva
+  informacion consistente sobre el rendimiento del lote.**
+- `31_benchmark_externos.py`: la evaluacion comparativa. Siete hipotesis
+  publicadas sobre que anticipa el shift, reimplementadas como formas reducidas
+  con las variables de este conjunto y corridas por el protocolo identico.
+
+### El AUC dentro del dia y el sesgo de estratificacion
+
+El AUC dentro del dia es el AUC incidente de Heagerty y Zheng (2005) calculado
+sobre el conjunto en riesgo de cada dia y promediado con peso = eventos. Es la
+unica metrica en la que un modelo con covariables y un rival de solo calendario
+se miden igual: el calendario es constante dentro de un dia, asi que su valor
+verdadero es 0.5 exacto por empates. Fuera de fold eso deja de cumplirse, y no
+porque el modelo aprenda nada: es el sesgo de estratificacion que Parker et al.
+(2007) describieron para validacion cruzada en datos de senal baja. Por eso
+esta metrica sirve ademas de MEDIDOR del sesgo.
+
+### Resultado del benchmark (script 31)
+
+| Entrada | Parametros | AUC desde el dia 4 | AUC dentro del dia, fuera de fold | AUC dentro del dia, todos los datos | Sesgo |
+|---|---|---|---|---|---|
+| B0_calendario (referencia del protocolo) | 11 | 0.664 | 0.178 | 0.500 | 0.322 |
+| B1_Zalai2015_receta_pH_T | 14 | 0.712 | 0.332 | 0.533 | 0.200 |
+| B2_Li2026_pH | 13 | 0.772 | 0.644 | 0.693 | 0.049 |
+| B3_Okamura2024a_O2_glutamina | 15 | 0.720 | 0.554 | 0.657 | 0.103 |
+| B4_Kotidis2019_freno_lactato | 13 | 0.700 | 0.524 | 0.630 | 0.106 |
+| B5_Sietaram2025_glucosa | 13 | 0.706 | 0.468 | 0.590 | 0.122 |
+| B6_Torres2024_glutamina | 13 | 0.688 | 0.364 | 0.578 | 0.214 |
+| B7_BenYahia2016_quiebre_segmentado | 0 | 0.622 | 0.623 | 0.623 | 0.000 |
+| B8_este_trabajo_4var | 14 | 0.900 | 0.783 | 0.816 | 0.034 |
+| B9_este_trabajo_23var | 24 | 0.898 | 0.823 | 0.875 | 0.052 |
+
+El sesgo de estratificacion NO es una constante: va de 0.000 a 0.322 y crece
+cuanta menos informacion propia del cultivo lleva la entrada. La regla sin
+parametros de Ben Yahia et al. (2016) tiene sesgo cero por construccion, porque
+no ajusta nada que se pueda dejar fuera, y aun asi llega a 0.623 dentro del dia,
+por encima de tres de las senales ajustadas.
+
+Estas no son las implementaciones de esos autores. Ninguno de esos grupos
+publico codigo que corra sobre este conjunto, y sus entradas no estan todas
+aqui: no hay regimen de alimentacion, ni oxigeno disuelto medido, ni
+transcriptoma. Lo que se compara es cada senal publicada bajo un mismo
+protocolo, lo que acota lo que esa senal puede hacer con datos diarios y no lo
+que el metodo puede hacer con los suyos.
+
+### Advertencia para quien reuse este conjunto
+
+La duracion del cultivo se correlaciona con el titulo final en 0.345 y con el
+dia del shift. Cualquier correlacion cruda entre el momento de un evento
+metabolico y el titulo, sobre un conjunto con varios productos y escalas, sale
+positiva y con intervalo que excluye el cero por esa via. Hay que descontar la
+duracion y el grupo antes de leer nada.
+
+### Las dos entradas fieles del benchmark (script 33)
+
+El script 31 corre siete hipotesis publicadas como formas reducidas de riesgo
+diario. Dos de ellas se pueden implementar, en cambio, como el algoritmo que sus
+autores publicaron, y eso hace el script 33.
+
+Ben Yahia et al. (2016) NO ajustan el lactato contra el tiempo, como suponia una
+version anterior de este repositorio: ajustan las tasas metabolicas especificas
+contra la tasa especifica de crecimiento mu, con los quiebres en el espacio de
+mu (su ecuacion 9), el numero de quiebres resuelto por una prueba F al 95% y la
+restriccion de que los quiebres disten mas de 0.2 por dia. Reimplementado asi,
+con los quiebres estimados solo en los pliegues de entrenamiento:
+
+| Version | AUC dia >= 4 | AUC dentro del dia | Parametros |
+|---|---|---|---|
+| Lactato contra tiempo (mal etiquetada) | 0.622 | 0.623 | 0 |
+| Su forma real, quiebres en mu | 0.715 | 0.646 | 5 |
+
+La version vieja subestimaba a un competidor. Ademas, su procedimiento eligio
+dos quiebres, o sea tres fases metabolicas, en 23 de 25 pliegues: el mismo
+numero que ellos reportan, sobre un conjunto industrial que nunca vieron. Como
+la VCD de este conjunto esta normalizada sobre todos los cultivos, la mu
+calculada a partir de ella es un proxy monotono y no la tasa especifica real,
+asi que sus quiebres publicados de 0.54 y 0.08 por dia no se transfieren.
+
+Li et al. (2026) detectan el interruptor con una REGLA, su ecuacion (14): el
+primer instante en que la derivada del pH suavizado supera un umbral. Con el pH
+diario de este conjunto la regla da 0.538 desde el dia 4, y su senal dentro de
+una regresion de riesgo da 0.772. Las dos cifras juntas ACOTAN su metodo entre
+0.54 y 0.77 en lugar de calificarlo: ellos leen pH cada 30 segundos.
+
+El script 33 mide tambien el peso del promedio temporal. Heagerty y Zheng (2005)
+muestran que el peso que hace que el promedio sea igual al indice de
+concordancia es 2 f(t) S(t); este repositorio promedia con peso igual a los
+eventos de cada dia, que es proporcional a f(t) y omite S(t). Con el peso de
+ellos el modelo completo da 0.889 en vez de 0.823 y el rival del calendario
+0.201 en vez de 0.178, de modo que el sesgo de estratificacion es 0.299 y no
+0.322. El peso que se reporta es el conservador.
+
+Salidas: `outputs/tablas/33_benchmark_fiel.csv`, `33_peso_metrica.csv`,
+`33_quiebres_ben_yahia.csv`.
+
+### Validacion anidada y los dias sin eventos (script 34)
+
+Dos objeciones de revision que faltaban.
+
+La primera: el modelo de cuatro variables es el maximo de varios escalones
+evaluados sobre los mismos pliegues cuya metrica se reporta. El script 34 repite
+todo el procedimiento de forma anidada: en cada uno de los 25 pliegues externos
+el escalon se elige con otra validacion cruzada hecha solo con los cultivos de
+entrenamiento. El procedimiento anidado da **0.900** desde el dia 4 contra
+**0.901** del mejor escalon fijo, diferencia **+0.001 (IC -0.012 a +0.017)**: el
+optimismo de la seleccion es menor que el ancho de cualquier intervalo de este
+trabajo. Lo que la eleccion interna no hace es senalar exactamente cuatro
+variables: eligio dia + VCD + dVCD + pH en 5 de 25 pliegues, esas mas pCO2 en 9,
+mas osmolalidad en 6 y el modelo completo en 5. La escalera deja de pagar entre
+cuatro y seis variables.
+
+La segunda: **ningun cultivo gira el dia 2, el 3, el 10, ni el 12 o despues**.
+La referencia del dia y los indicadores d3, d10 y d12p no acumulan ningun
+evento, asi que sus coeficientes son el valor que la penalizacion L2 le asigna a
+un nivel del que la verosimilitud no dice nada, y un intervalo que ahi excluya
+el 1 es un artefacto de la penalizacion y no evidencia de riesgo. No se pueden
+leer como razones de momios. La prediccion no depende de ellos: colapsarlos en
+vecinos que si traen eventos mueve el AUC desde el dia 4 en -0.004 y el AUC
+dentro del dia en +0.002.
+
+Salidas: `outputs/tablas/34_anidada.csv`, `34_dias_eventos.csv`,
+`34_dias_colapsados.csv`.
+
+### De donde sale el sesgo de estratificacion (script 35)
+
+Un revisor objeto que el 0.322 del rival de solo calendario es un artefacto
+determinista del diseno de validacion y no una propiedad de estos cultivos, y
+que lo que generaliza es la dependencia y no el numero. **Tenia razon.**
+
+Dentro de un dia el calendario predice lo mismo para todo cultivo en riesgo, asi
+que la unica fuente de varianza intra-dia fuera de fold es la perturbacion de
+dejar un cultivo fuera: su propio evento sale de la frecuencia de entrenamiento
+de su dia, su riesgo baja, y el ordenamiento queda anticorrelacionado por
+construccion.
+
+El script 35 lo simula. La parte C genera el dia del evento cultivo por cultivo
+desde los riesgos diarios observados, de modo que el conjunto en riesgo se
+encoge como en los datos reales, y lo califica con el estimador del propio
+protocolo. **No entra ninguna medicion en ningun lado.**
+
+| Origen | AUC intra-dia | Sesgo |
+|---|---|---|
+| Rival del protocolo, datos reales | 0.178 | 0.322 |
+| Simulacion con evento absorbente, mismo diseno | 0.159 (DE 0.027) | 0.341 |
+| Simulacion con la etiqueta permutada dentro del dia | 0.339 | 0.161 |
+
+La simulacion reproduce el valor observado dentro de una desviacion estandar. De
+que depende: el sesgo crece de forma monotona con la finura de la particion
+(0.053 con 2 pliegues, 0.161 con 5, 0.235 con 10, 0.324 con 20) y baja conforme
+suben los eventos por dia (0.365 con la decima parte de los eventos, 0.263 con
+un cuarto, 0.202 con la mitad, 0.169 con todos).
+
+La diferencia entre 0.161 y 0.322 tambien dice algo: permutar la etiqueta dentro
+de un dia deja en riesgo a cultivos que ya giraron y rompe el caracter
+absorbente del evento. Aproximadamente la mitad del sesgo viene de perder el
+propio evento de la frecuencia de entrenamiento, y la otra mitad de que el
+conjunto en riesgo se encoge con ese evento.
+
+**Lo que hay que llevarse no es 0.322 sino el procedimiento**: cualquier estudio
+puede simular su propio sesgo, en unas veinte lineas, antes de ver sus datos.
+
+Salidas: `outputs/tablas/35_sesgo_simulado.csv`, `35_sesgo_prediccion.csv`.
+
+### Cuanto fuga el preprocesamiento (script 36)
+
+Un revisor objeto que tres pasos de preprocesamiento se ajustan sobre todo el
+conjunto, lo que contradice la tesis del trabajo. Medido:
+
+**Lo que resulto FALSO.** El escalado por rango intercuartilico y la imputacion
+por mediana NO estaban fuera de los pliegues: viven dentro de `modelo_robusto()`,
+que es un Pipeline de scikit-learn, y ese Pipeline se ajusta con `pp.iloc[tr]` en
+cada pliegue. Sacarlos a proposito (ajustar imputador y escalador una sola vez
+con todo el conjunto) cambia el AUC desde el dia 4 en **+0.0001** y el AUC dentro
+del dia en **-0.0004**. El propio README y el manuscrito afirmaban lo contrario:
+ese era el error, no el codigo.
+
+**Lo que resulto cierto y ya esta medido.**
+
+1. El enmascarado de gases calculaba las cercas de 3 IQR del pH con todo el
+   conjunto. Estimandolas solo con los cultivos de entrenamiento de cada pliegue,
+   los dos AUC quedan **iguales a cuatro decimales**; las cercas por pliegue van
+   de 0.907 a 0.930 en unidades normalizadas.
+2. La ventana cinetica NO miraba el futuro: el script 17 corta con el maximo de VCD
+   visto hasta cada dia, no con el de la serie completa. Las dos definiciones
+   terminan el mismo dia en 100 de 106 cultivos (ver script 40).
+3. La normalizacion min-max de la fuente, sobre los 106 cultivos, no tiene
+   arreglo: el dataset llega asi.
+
+Salidas: `outputs/tablas/36_fuga_preprocesamiento.csv`, `36_ventana_prospectiva.csv`.
+
+### El sesgo de estratificacion se quita entero (script 37)
+
+**El resultado mas fuerte de la ronda 8.** Parker, Gunter y Bedo (2007), el
+articulo que este trabajo cita como fuente del sesgo de estratificacion,
+concluye que el sesgo nace de JUNTAR en una sola estimacion las predicciones
+excluidas de todos los pliegues, y que promediar la estimacion de cada pliegue
+lo evita. Este trabajo las juntaba, que es lo que hace el campo, y nunca
+reportaba la version promediada.
+
+Calculando el mismo AUC dentro del dia dentro de cada pliegue y promediandolo
+sobre los 25:
+
+| Modelo | Junto (lo que reporta el articulo) | Promediado por pliegue |
+|---|---|---|
+| Completo (23 variables) | 0.8232 | 0.8538 |
+| Rival de calendario | 0.1781 | **0.5000** |
+
+El rival de calendario cae exactamente en 0.5000, que es su valor por
+construccion. **El sesgo de 0.322 se quita entero**, con un estimador que no
+cuesta nada mas. Y promediar no aplana la comparacion: el modelo informativo
+sube 0.031 mientras el que no informa cae donde le toca.
+
+Eso convierte la seccion 4.1 de un diagnostico ("simule su propio sesgo") en una
+receta ("promedie dentro de los pliegues en vez de juntarlos"), que es mas
+fuerte, mas barata y mas facil de adoptar.
+
+### La cifra de la dilucion estaba bien; el repositorio induce a leerla mal
+
+Dos revisores independientes concluyeron que el "98 de 100 dias del shift no
+cambian con 2% de dilucion" era falso, porque
+`shift_por_tasa_resumen.csv` dice `mismo_dia` = 53. **La cifra del texto es la
+correcta**: sale de `etiquetas_evento_tasa.csv`, que es la etiqueta del
+manuscrito (el dia por tasa ya ajustado al maximo crudo), donde `dia_D0.02`
+coincide con `dia_D0.00` en 98 de 100 cultivos y `dia_D0.05` en 90 de 99.
+
+Lo que si esta mal es el repositorio, y que dos revisores cayeran en la misma
+trampa por separado lo prueba:
+
+1. `shift_por_tasa.csv` guarda `dia_q_D*`, el dia por tasa SIN el ajuste al
+   maximo crudo. Es un paso intermedio, no la etiqueta del articulo, y el
+   nombre del archivo no lo dice.
+2. Las columnas que se llamaban `mismo_dia` y `a_1_dia` no comparan cada dilucion
+   contra la version sin dilucion, que es lo que sus nombres sugieren: comparan
+   el dia por tasa contra el dia por CONCENTRACION, que es otra definicion. Por
+   eso con 0% de dilucion `mismo_dia` ya vale 60 y no 103.
+
+El script 37 calcula las dos y deja dicho cual es cual. Las columnas ya se
+renombraron en el script 10: `mismo_dia_que_concentracion` y
+`a_1_dia_de_concentracion`.
+
+Salidas: `outputs/tablas/37_dilucion.csv`, `37_promedio_por_pliegue.csv`.
+
+### La dilucion realista y el puntaje operativo (script 38)
+
+**La dilucion, mas alla del 5% y no uniforme.** La sensibilidad publicada supone
+una dilucion CONSTANTE y llega hasta 5% diario. En un fed-batch industrial puede
+pasar del 5%, y sobre todo no es constante: la alimentacion sigue a la demanda,
+asi que crece con el VCD y es casi nula los primeros dias.
+
+Uniforme, el dia del shift se conserva en 98 de 100 cultivos al 2%, 90 de 99 al
+5%, 79 de 98 al 7%, 74 de 96 al 10% y 57 de 91 al 15%, con corrimientos de hasta
+seis dias en el extremo alto. **La etiqueta es robusta a la dilucion de un
+cultivo de laboratorio bien alimentado y no a la de una alimentacion industrial
+agresiva**, y eso ahora esta escrito en limitaciones con numero.
+
+Acoplada al VCD como D(t) = D_pico * X(t)/max(X), resulta algo MAS BENIGNA que
+una uniforme del mismo pico (75 de 97 contra 74 de 96 con pico de 10%), porque
+su promedio sobre el cultivo es menor y pone la correccion despues del maximo de
+VCD, donde el lactato ya esta cayendo. O sea que la sensibilidad publicada no es
+optimista en la forma, solo en el rango.
+
+Control: la reimplementacion del dia con D = 0 reproduce la etiqueta publicada
+en **104 de 104 cultivos**, asi que la diferencia es de la dilucion y no del
+codigo.
+
+**El puntaje de la pregunta operativa no es una probabilidad.** El producto de
+las probabilidades diarias de no girar, con las mediciones del dia 4 congeladas,
+tiene mediana **0.952** mientras que seguia produciendo el **0.416** de los
+cultivos: un factor de 2.29, con la mitad central del puntaje entre 0.82 y 0.99.
+Ordena bien (AUC 0.828) y no es una probabilidad. El manuscrito ya decia que no
+estaba calibrado; ahora dice de que tamano es el desajuste y reserva la palabra
+probabilidad para el riesgo diario de la seccion 3.2, que si lo esta.
+
+Salidas: `outputs/tablas/38_dilucion_acoplada.csv`, `38_puntuacion_operativa.csv`.
+
+### Script 39: recalculos de la auditoria (post hoc)
+
+Verifica comparaciones que el articulo ya hacia; no abre preguntas nuevas.
+
+- **Sesgo de estratificacion con la simulacion absorbente** (5 repeticiones):
+  0.196 con 2 pliegues, 0.338 con 5, 0.431 con 10 y 0.484 con 20.
+- **Sin el ajuste de +-1 dia al maximo crudo** el dia cambia en 41 de 102
+  cultivos; la mejora sobre el dia solo baja de +0.233 a +0.184.
+- **Completo menos cuatro variables, dentro del dia**: +0.041 (IC -0.021 a +0.113).
+- **Sin la receta futura** el modelo no empeora (+0.001 en el AUC desde el dia 4).
+- **Promedio por pliegue** en las once entradas del benchmark; el calendario da 0.500.
+- **Escalones P4 y P5** con todas las columnas de la Tabla 3 (AUC 0.901 y 0.900).
+
+Salidas: `outputs/tablas/39_*.csv`.
+
+### Script 40: la ventana de las Tablas 6 y 7 (post hoc)
+
+- La ventana publicada coincide con la del maximo hasta la fecha en **104 de 104**
+  cultivos, asi que las Tablas 6 y 7 no cambian.
+- Lo que si miraba adelante era puntuar solo los origenes con t+2 dentro de la
+  ventana. Puntuando todos los dias con la ventana abierta, el modelo 2 le gana a
+  la referencia por **-0.0075 (IC -0.0102 a -0.0050)**, contra -0.0086 publicado.
+
+Salidas: `outputs/tablas/40_*.csv`.
+
+### Script 41: comparacion principal, orden de la escalera y repeticiones (post hoc)
+
+- Guarda en CSV las cifras de la comparacion principal, que antes no salian de
+  ningun archivo: 0.898 contra 0.727 del dia solo ajustado con todos
+  (**+0.171, IC +0.124 a +0.228**).
+- Seleccion hacia adelante anidada: **0.902** contra 0.900 de las cuatro variables
+  fijas. El pH sale en 25 de 25 pliegues, la VCD en 24 y el cambio de VCD en 3.
+- Entre repeticiones: DE 0.007 en el modelo completo. El dia solo saca 0.682 a
+  0.699 en una repeticion y 0.664 al promediar las cinco: promediar repeticiones
+  agranda el sesgo de estratificacion (de alrededor de 0.14 a 0.32).
+- **32 de 43** re-producciones empiezan dentro de la ventana cinetica: el
+  interruptor monotono no las representa.
+
+Necesita antes el script 40. Salidas: `outputs/tablas/41_*.csv`.
+
+### Script 42: los signos de alfa y beta (post hoc)
+
+El ajuste publicado exige alfa y beta >= 0. Al soltar beta sale **-0.005** (IC -0.020
+a 0.006); al soltar tambien alfa sale **+0.029** (IC 0.014 a 0.056). Los datos no
+separan la produccion ligada al crecimiento de la que no lo esta. La ventaja del
+modelo 2 en el pronostico a 2 dias se mantiene en los dos casos. El script 14
+(`cinetico_parametros.csv`) es otro modelo, sin pH ni pCO2: sus alfas y betas no son
+las de la ecuacion (3).
+
+Salidas: `outputs/tablas/42_*.csv`.
+
 ## Limitaciones
 
 - **Datos normalizados y sin unidades.** Todo es relativo dentro del
@@ -583,8 +960,9 @@ etiqueta.
   post hoc**: se eligieron durante una auditoria, despues de ver los datos.
   El freno es una asociacion: el lactato puede representar otras cosas que
   se acumulan con el, y el ruido de medicion puede inflar su tamano.
-- **Sin regimen de alimentacion ni dilucion.** La tasa especifica la ignora;
-  es robusta hasta una dilucion de alrededor de 3% diario.
+- **Sin regimen de alimentacion ni dilucion.** La tasa especifica la ignora.
+  Con una dilucion supuesta de 2% diario cambian 2 de 100 dias del shift y
+  con 5% cambian 9 de 99.
 - **Sin marcadores redox** (NAD+/NADH, piruvato): las asociaciones no
   identifican el mecanismo.
 - **El fenomeno esta muy estudiado** y su mecanismo sigue en debate (ver,
