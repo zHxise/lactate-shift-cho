@@ -9,6 +9,7 @@ type: software
 authors:
   - family-names: "Rodríguez Angulo"
     given-names: "Braulio Arturo"
+    orcid: "https://orcid.org/0009-0005-6105-6440"
     affiliation: "Escuela Nacional de Ciencias Biológicas, Instituto Politécnico Nacional"
 repository-code: "https://github.com/zHxise/lactate-shift-cho"
 license: MIT
