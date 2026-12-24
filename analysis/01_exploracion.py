@@ -1,13 +1,12 @@
-"""
-01 - Exploracion del suplemento mmc3.xlsx (Gangadharan et al. 2021).
+"""01 - Exploration of the mmc3.xlsx supplement (Gangadharan et al. 2021).
 
-Describe el archivo antes de modelar: duraciones, faltantes, cobertura de
-los dias 1-4, fraccion imputada y perfil del lactato.
+Describes the file before modelling: durations, missing values, coverage of
+days 1-4, imputed fraction and lactate profile.
 
-Ejecutar:  python analysis/01_exploracion.py
-Salidas:   outputs/tablas/*.csv
+Run:      python analysis/01_exploracion.py
+Outputs:  outputs/tablas/*.csv
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import numpy as np
@@ -15,23 +14,22 @@ import pandas as pd
 
 from _comun import TABLAS as OUT, XLSX, cargar
 
-# Lactato y glucosa son el eje; VCD para normalizar por biomasa; glutamina y
-# amonio por el metabolismo de glutamina; pH y osmolalidad como condiciones
-# de proceso.
+# Lactate and glucose are the axis; VCD to normalize by biomass; glutamine and
+# ammonium for glutamine metabolism; pH and osmolality as process conditions.
 NUCLEO = ["[Lactate]", "[Glucose]", "VCD", "[Glutamine]", "[NH3]",
           "pH", "Osmolality", "[Glutamate]"]
 
 
 def describir_series(nombre: str, df: pd.DataFrame) -> pd.DataFrame:
-    """Resumen de estructura: cuantos cultivos, duraciones y huecos."""
+    """Structure summary: number of cultures, durations and gaps."""
     dur = df.groupby("cult")["day"].agg(dia_min="min", dia_max="max", n_filas="count")
-    # continuo = una fila por dia desde d1 hasta el ultimo dia
+    # continuous = one row per day from d1 to the last day
     dur["continuo"] = dur["n_filas"] == dur["dia_max"]
     print(f"\n=== {nombre} ===")
-    print(f"filas={len(df)}  cultivos={df['cult'].nunique()}  dias {df['day'].min():.0f}-{df['day'].max():.0f}")
-    print("distribucion de duracion (ultimo dia):")
+    print(f"rows={len(df)}  cultures={df['cult'].nunique()}  days {df['day'].min():.0f}-{df['day'].max():.0f}")
+    print("distribution of duration (last day):")
     print(dur["dia_max"].value_counts().sort_index().to_string())
-    print(f"cultivos con dias completos: {int(dur['continuo'].sum())}/{len(dur)}")
+    print(f"cultures with complete days: {int(dur['continuo'].sum())}/{len(dur)}")
     return dur
 
 
@@ -41,7 +39,7 @@ def faltantes(df: pd.DataFrame) -> pd.Series:
 
 
 def cobertura_ventana(raw: pd.DataFrame, dias=(1, 4)) -> pd.DataFrame:
-    """Dias realmente medidos por cultivo en la ventana 1-4, por variable."""
+    """Days actually measured per culture in the 1-4 window, per variable."""
     v = raw[(raw["day"] >= dias[0]) & (raw["day"] <= dias[1])]
     filas = []
     for c in NUCLEO:
@@ -54,10 +52,10 @@ def cobertura_ventana(raw: pd.DataFrame, dias=(1, 4)) -> pd.DataFrame:
 
 
 def fraccion_imputada(raw: pd.DataFrame, gap: pd.DataFrame, dias=(1, 4)) -> pd.DataFrame:
-    """Porcentaje de la ventana 1-4 que viene del gap-filling de los autores.
+    """Percentage of the 1-4 window that comes from the authors' gap-filling.
 
-    El gap-filling uso el cultivo completo, asi que un valor rellenado del dia
-    3 puede contener informacion de dias posteriores.
+    The gap-filling used the whole culture, so a filled value of day 3 may
+    contain information from later days.
     """
     m = raw.merge(gap, on=["cult", "day"], suffixes=("_r", "_g"))
     v = m[(m["day"] >= dias[0]) & (m["day"] <= dias[1])]
@@ -70,7 +68,7 @@ def fraccion_imputada(raw: pd.DataFrame, gap: pd.DataFrame, dias=(1, 4)) -> pd.D
 
 
 def perfil_lactato(gap: pd.DataFrame) -> pd.DataFrame:
-    """Pico de lactato por cultivo (descriptivo, no es la definicion del evento)."""
+    """Lactate peak per culture (descriptive, not the event definition)."""
     filas = []
     for c, d in gap.groupby("cult"):
         s = d["[Lactate]"].values
@@ -85,20 +83,21 @@ def perfil_lactato(gap: pd.DataFrame) -> pd.DataFrame:
 
 
 def cruce_hojas() -> None:
-    """Revisa Midpoint/Endpoint (45 filas con linea celular y lote). No traen
-    Culture ID, asi que no se pueden ligar a las series de tiempo."""
+    """Check Midpoint/Endpoint (45 rows with cell line and batch). They have no
+    Culture ID, so they cannot be linked to the time series.
+    """
     mid = pd.read_excel(XLSX, sheet_name="Midpoint Set")
     end = pd.read_excel(XLSX, sheet_name="Endpoint Set")
     mid.columns = [c.strip() for c in mid.columns]
     end.columns = [c.strip() for c in end.columns]
     print("\n=== Midpoint / Endpoint ===")
-    print(f"filas: mid={len(mid)} end={len(end)}")
+    print(f"rows: mid={len(mid)} end={len(end)}")
     print("Cell Line:", mid["Cell Line"].value_counts().to_dict())
     print("Batch:", mid["Batch"].value_counts().to_dict())
-    print("Dias anonimizados -> Midpoint Day:", sorted(mid["Midpoint Day"].unique()),
+    print("Anonymized days -> Midpoint Day:", sorted(mid["Midpoint Day"].unique()),
           "| Harvest Day:", sorted(end["Harvest Day"].unique()))
-    print("Culture Volume unicos (mid):", sorted(mid["Culture Volume"].unique()))
-    print("[mAb] identico entre mid y end:", bool(np.allclose(mid["[mAb]"], end["[mAb]"])))
+    print("Unique Culture Volume (mid):", sorted(mid["Culture Volume"].unique()))
+    print("[mAb] identical between mid and end:", bool(np.allclose(mid["[mAb]"], end["[mAb]"])))
 
 
 def main() -> None:
@@ -108,42 +107,42 @@ def main() -> None:
     describir_series("Raw Data", raw).to_csv(OUT / "duracion_raw.csv")
     describir_series("Gap-Filled Data", gap)
 
-    print("\n--- % de celdas faltantes, Raw Data ---")
+    print("\n--- % of missing cells, Raw Data ---")
     nan_raw = faltantes(raw)
     print(nan_raw.to_string())
     nan_raw.to_csv(OUT / "faltantes_raw.csv", header=["pct_nan"])
-    print("\nGap-Filled: faltantes totales =", int(faltantes(gap).sum()))
+    print("\nGap-Filled: total missing =", int(faltantes(gap).sum()))
 
     cob = cobertura_ventana(raw)
-    print("\n--- Cobertura real medida en dias 1-4 (Raw) ---")
+    print("\n--- Actual measured coverage on days 1-4 (Raw) ---")
     print(cob.to_string(index=False))
     cob.to_csv(OUT / "cobertura_dias1_4.csv", index=False)
 
     imp = fraccion_imputada(raw, gap)
-    print("\n--- Fraccion imputada por el gap-filling ---")
+    print("\n--- Fraction imputed by gap-filling ---")
     print(imp.to_string(index=False))
     imp.to_csv(OUT / "fraccion_imputada.csv", index=False)
 
     perf = perfil_lactato(gap)
     perf.to_csv(OUT / "perfil_lactato.csv", index=False)
-    print("\n--- Pico de lactato (descriptivo) ---")
-    print(f"dia del pico: mediana {perf['dia_pico'].median():.0f} "
+    print("\n--- Lactate peak (descriptive) ---")
+    print(f"peak day: median {perf['dia_pico'].median():.0f} "
           f"(p25 {perf['dia_pico'].quantile(.25):.0f}, p75 {perf['dia_pico'].quantile(.75):.0f})")
-    print(f"fraccion de la duracion: mediana {perf['frac_duracion'].median():.3f}")
-    print(f"cultivos con pico en dia <= 4: {int((perf['dia_pico'] <= 4).sum())}  "
-          "(candidatos a excluir: no hay nada que anticipar)")
+    print(f"fraction of duration: median {perf['frac_duracion'].median():.3f}")
+    print(f"cultures with peak on day <= 4: {int((perf['dia_pico'] <= 4).sum())}  "
+          "(candidates for exclusion: there is nothing to anticipate)")
 
-    # Culture Volume es constante por cultivo, se usa como grupo en
+    # Culture Volume is constant per culture and is used as the group in
     # leave-one-scale-out
     cv = raw.groupby("cult")["Culture Volume"].nunique()
-    print("\nCulture Volume constante por cultivo:", bool((cv == 1).all()))
+    print("\nCulture Volume constant per culture:", bool((cv == 1).all()))
     escalas = raw.groupby("cult")["Culture Volume"].first().value_counts().sort_index()
-    print("cultivos por escala (volumen normalizado):")
+    print("cultures per scale (normalized volume):")
     print(escalas.to_string())
     escalas.to_csv(OUT / "cultivos_por_escala.csv", header=["n_cultivos"])
 
     cruce_hojas()
-    print(f"\nTablas escritas en {OUT}")
+    print(f"\nTables written to {OUT}")
 
 
 if __name__ == "__main__":

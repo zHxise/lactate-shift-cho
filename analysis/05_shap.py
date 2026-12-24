@@ -1,17 +1,16 @@
-"""
-05 - Interpretacion con SHAP.
+"""05 - Interpretation with SHAP.
 
-- SHAP se calcula fuera del fold de entrenamiento.
-- Como las variables de una misma medicion estan correlacionadas, tambien se
-  reporta la importancia agrupada por variable de origen.
-- Se compara con importancia por permutacion.
-- Ablacion de la variable principal y revision de si separa escalas.
+- SHAP is computed outside the training fold.
+- Since the variables of the same measurement are correlated, importance
+  grouped by source variable is also reported.
+- It is compared with permutation importance.
+- Ablation of the main variable and check of whether it separates scales.
 
-Sin marcadores redox (NAD+, piruvato) esto son asociaciones, no mecanismo.
+Without redox markers (NAD+, pyruvate) these are associations, not mechanism.
 
-Ejecutar:  python analysis/05_shap.py
+Run:  python analysis/05_shap.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import warnings
@@ -37,8 +36,9 @@ SUFIJOS = ("_last", "_slope", "_mean", "_n")
 
 
 def variable_base(col: str) -> str:
-    """Nombre base de la variable (quita _last, _slope, _mean, _n).
-    Los cocientes se dejan separados."""
+    """Base name of the variable (removes _last, _slope, _mean, _n). Ratios are kept
+    apart.
+    """
     for suf in SUFIJOS:
         if col.endswith(suf):
             return col[: -len(suf)]
@@ -46,8 +46,8 @@ def variable_base(col: str) -> str:
 
 
 def hacer_rf():
-    # Sin StandardScaler: al arbol no le afecta y asi SHAP queda en la
-    # escala original de cada variable.
+    # Without StandardScaler: trees are not affected and SHAP stays on the original
+    # scale of each variable.
     return RandomForestRegressor(n_estimators=300, min_samples_leaf=3,
                                  random_state=SEED, n_jobs=-1)
 
@@ -61,32 +61,32 @@ def main() -> None:
 
     con_ev = t[t["evento"]]
     X, y = con_ev[nucleo], con_ev["dia_evento"]
-    print(f"=== SHAP fuera de fold (n={len(X)}, {X.shape[1]} variables) ===")
+    print(f"=== Out-of-fold SHAP (n={len(X)}, {X.shape[1]} variables) ===")
 
     shap_df, imp, por_fold = out_of_fold_shap(hacer_rf, X, y, n_splits=5,
                                               n_repeats=4, seed=SEED)
     imp.to_csv(TABLAS / "shap_importancia.csv", header=["shap_abs_medio"])
-    print("\nimportancia individual (|SHAP| medio, dias), top 12:")
+    print("\nindividual importance (mean |SHAP|, days), top 12:")
     print(imp.head(12).round(4).to_string())
 
-    # estabilidad del ranking entre folds
+    # stability of the ranking across folds
     ranks = pd.DataFrame([f.rank(ascending=False) for f in por_fold])
     estab = ranks.std().sort_values()
     top5_por_fold = [set(f.nlargest(5).index) for f in por_fold]
     coincidencias = pd.Series([len(a & b) for i, a in enumerate(top5_por_fold)
                                for b in top5_por_fold[i + 1:]])
-    print(f"\nestabilidad del top-5 entre folds: coinciden en promedio "
-          f"{coincidencias.mean():.1f} de 5 variables")
-    print("variables con ranking mas estable:", list(estab.head(5).index))
+    print(f"\nstability of the top-5 across folds: on average "
+          f"{coincidencias.mean():.1f} of 5 variables coincide")
+    print("variables with the most stable ranking:", list(estab.head(5).index))
 
-    # --- agregado por variable de origen ---------------------------------
+    # --- aggregated by source variable ---------------------------------
     grupos = imp.groupby(variable_base).sum().sort_values(ascending=False)
     grupos.to_csv(TABLAS / "shap_importancia_agrupada.csv", header=["shap_abs_sumado"])
-    print("\nimportancia agregada por variable de origen (lo interpretable):")
+    print("\nimportance aggregated by source variable (the interpretable one):")
     print(grupos.round(4).to_string())
 
-    # --- contraste con importancia por permutacion ------------------------
-    print("\n=== Contraste: importancia por permutacion sobre datos no vistos ===")
+    # --- contrast with permutation importance ------------------------
+    print("\n=== Contrast: permutation importance on unseen data ===")
     kf = KFold(n_splits=5, shuffle=True, random_state=SEED)
     perm_acum = pd.Series(0.0, index=X.columns)
     for tr, te in kf.split(X):
@@ -103,13 +103,13 @@ def main() -> None:
     rho = comp["shap"].corr(comp["permutacion"], method="spearman")
     pd.DataFrame([{"rho_spearman": rho}]).to_csv(TABLAS / "shap_rho.csv", index=False)
     print(comp.round(4).to_string())
-    print(f"\ncorrelacion de rangos entre los dos metodos: rho = {rho:.2f}")
+    print(f"\nrank correlation between the two methods: rho = {rho:.2f}")
 
-    # --- direccion del efecto --------------------------------------------
-    print("\n=== Direccion del efecto (top 8 individuales) ===")
-    print("correlacion entre el valor de la variable y su propio SHAP;")
-    print("SHAP positivo = empuja el dia del evento hacia MAS TARDE\n")
-    # se usan los valores imputados, que son los que vio el modelo
+    # --- direction of the effect --------------------------------------------
+    print("\n=== Direction of the effect (top 8 individual) ===")
+    print("correlation between the variable's value and its own SHAP;")
+    print("positive SHAP = pushes the event day LATER\n")
+    # the imputed values are used, which are what the model saw
     X_imp = pd.DataFrame(SimpleImputer(strategy="median").fit_transform(X),
                          columns=X.columns, index=X.index)
     filas = []
@@ -120,9 +120,9 @@ def main() -> None:
     print(pd.DataFrame(filas).to_string(index=False))
     pd.DataFrame(filas).to_csv(TABLAS / "shap_direccion.csv", index=False)
 
-    # --- ablacion de la variable principal ---------------------------------
-    # SHAP mide cuanto usa el modelo una variable, no si su informacion es
-    # unica. Se compara el MAE con y sin ella.
+    # --- ablation of the main variable ---------------------------------
+    # SHAP measures how much the model uses a variable, not whether its information
+    # is unique. The MAE with and without it is compared.
     from sklearn.dummy import DummyRegressor
     from sklearn.metrics import mean_absolute_error
     from sklearn.model_selection import RepeatedKFold
@@ -139,7 +139,7 @@ def main() -> None:
 
     principal = grupos.index[0]
     cols_ppal = [c for c in X.columns if variable_base(c) == principal]
-    print("\n=== Ablacion: que pasa si quitamos la variable mas importante ===")
+    print("\n=== Ablation: what happens if the most important variable is removed ===")
     filas = [
         ("baseline (mediana)", mae_cv(DummyRegressor(strategy="median"), list(X.columns))),
         ("todas las variables", mae_cv(hacer_rf(), list(X.columns))),
@@ -150,54 +150,54 @@ def main() -> None:
     abl = pd.DataFrame(filas, columns=["conjunto", "MAE_dias"])
     abl.to_csv(TABLAS / "shap_ablacion.csv", index=False)
     print(abl.round(3).to_string(index=False))
-    print(f"\nSi quitar {principal} casi no cambia el MAE, su informacion "
-          "tambien esta en otras variables.")
+    print(f"\nIf removing {principal} hardly changes the MAE, its information "
+          "is also in other variables.")
 
-    # --- variable principal vs escala ------------------------------------
-    # Su grafico de dependencia muestra dos nubes separadas; se revisa si
-    # coinciden con la escala del reactor.
-    var_ppal = imp.index[0]   # la variable individual mas importante
-    print(f"\n=== {var_ppal} por grupos y escala ===")
+    # --- main variable vs scale ------------------------------------
+    # Its dependence plot shows two separate clouds; check whether they match the
+    # reactor scale.
+    var_ppal = imp.index[0]   # the most important single variable
+    print(f"\n=== {var_ppal} by groups and scale ===")
     v = X_imp[var_ppal]
     corte = float(v.median())
     grupo = v > corte
-    print(f"partiendo en la mediana ({corte:.4f}): "
-          f"{int(grupo.sum())} arriba, {int((~grupo).sum())} abajo")
-    print("\ndia del evento por grupo:")
+    print(f"splitting at the median ({corte:.4f}): "
+          f"{int(grupo.sum())} above, {int((~grupo).sum())} below")
+    print("\nevent day by group:")
     print(y.groupby(grupo).agg(["median", "mean", "count"]).round(2).to_string())
     if "escala" in X.columns:
         tabla = pd.crosstab(grupo, X["escala"].round(5))
-        print("\nreparto por escala de reactor:")
+        print("\ndistribution by reactor scale:")
         print(tabla.to_string())
         concentracion = tabla.max(axis=1) / tabla.sum(axis=1)
-        print(f"\nfraccion de cada grupo concentrada en una sola escala: "
+        print(f"\nfraction of each group concentrated in a single scale: "
               f"{concentracion.round(2).to_dict()}")
-        print("\nSi los grupos coinciden con la escala, la variable funciona en "
-              "parte como\nmarcador del proceso y no solo como variable metabolica.")
+        print("\nIf the groups match the scale, the variable works partly as\n"
+              "a marker of the process and not only as a metabolic variable.")
 
-    # --- figuras ----------------------------------------------------------
+    # --- figures ----------------------------------------------------------
     top3 = list(imp.head(3).index)
     fig, axes = plt.subplots(1, 4, figsize=(17, 4.6))
     grupos.head(9)[::-1].plot.barh(ax=axes[0], color="tab:blue")
-    axes[0].set_xlabel("|SHAP| sumado (dias)")
-    axes[0].set_title("Importancia por variable de origen", fontsize=10)
+    axes[0].set_xlabel("summed |SHAP| (days)")
+    axes[0].set_title("Importance by source variable", fontsize=10)
     for ax, c in zip(axes[1:], top3):
         ax.scatter(X_imp[c], shap_df[c], s=20, alpha=0.75, color="tab:blue",
                    edgecolor="none")
         ax.axhline(0, color="0.5", lw=0.8)
         ax.set_xlabel(c)
-        ax.set_ylabel("SHAP (dias)")
+        ax.set_ylabel("SHAP (days)")
         rho_c = X_imp[c].corr(shap_df[c], method="spearman")
         flecha = "mas alto -> mas tarde" if rho_c > 0 else "mas alto -> mas temprano"
         ax.set_title(flecha, fontsize=9)
         ax.tick_params(labelsize=8)
-    fig.suptitle("SHAP fuera de fold, Random Forest, dia del lactate shift\n"
-                 "SHAP positivo empuja el dia del evento hacia mas tarde",
+    fig.suptitle("Out-of-fold SHAP, Random Forest, lactate shift day\n"
+                 "positive SHAP pushes the event day later",
                  fontsize=11)
     fig.tight_layout()
     fig.savefig(FIGURAS / "shap_resumen.png", dpi=130)
     plt.close(fig)
-    print(f"\nFigura en {FIGURAS / 'shap_resumen.png'}")
+    print(f"\nFigure in {FIGURAS / 'shap_resumen.png'}")
 
 
 if __name__ == "__main__":

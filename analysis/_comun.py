@@ -1,6 +1,6 @@
-"""Funciones comunes para cargar el dataset del caso de estudio.
+"""Shared functions to load the case-study dataset.
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 from __future__ import annotations
@@ -17,22 +17,22 @@ FIGURAS = RAIZ / "outputs" / "figuras"
 TABLAS.mkdir(parents=True, exist_ok=True)
 FIGURAS.mkdir(parents=True, exist_ok=True)
 
-# Ventana de observacion: los dias que el modelo puede ver.
+# Observation window: the days the model can see.
 VENTANA = 4
 
 
 def cargar(hoja: str = "Raw Data") -> pd.DataFrame:
-    """Lee una hoja de series de tiempo en formato largo.
+    """Read a time-series sheet in long format.
 
-    'Culture ID' viene como 'C12_d7' (cultivo y dia juntos), se separa en dos
-    columnas. En Gap-Filled la columna de lactato trae un espacio al final
-    ('[Lactate] '), por eso el .strip().
+    'Culture ID' comes as 'C12_d7' (culture and day together) and is split into
+    two columns. In Gap-Filled the lactate column has a trailing space
+    ('[Lactate] '), hence the .strip().
     """
     if not XLSX.exists():
         raise FileNotFoundError(
-            f"No esta el dataset en {XLSX}.\n"
-            "Es material suplementario bajo copyright de Elsevier y no se "
-            "distribuye con el repositorio. Ver data/raw/README.md."
+            f"The dataset is not at {XLSX}.\n"
+            "It is supplementary material under Elsevier copyright and is not "
+            "distributed with the repository. See data/raw/README.md."
         )
     df = pd.read_excel(XLSX, sheet_name=hoja)
     df.columns = [c.strip() for c in df.columns]
@@ -42,8 +42,8 @@ def cargar(hoja: str = "Raw Data") -> pd.DataFrame:
     return df.sort_values(["cult", "day"]).reset_index(drop=True)
 
 
-# Variables predictoras. Se definen solo aqui para que todos los scripts usen
-# la misma matriz.
+# Predictor variables. They are defined only here so that all scripts use the
+# same matrix.
 NUCLEO = ["[Lactate]", "[Glucose]", "VCD", "[NH3]", "pH", "[Glutamate]"]
 EXTENDIDAS = ["[Glutamine]", "Osmolality"]
 COCIENTES = [("[Lactate]", "[Glucose]"), ("[Lactate]", "VCD")]
@@ -55,7 +55,7 @@ def _limpiar(c: str) -> str:
 
 
 def construir_variables(raw: pd.DataFrame, extendidas: bool = True) -> pd.DataFrame:
-    """Matriz de variables de los dias 1..VENTANA, una fila por cultivo."""
+    """Matrix of variables of days 1..VENTANA, one row per culture."""
     from lactateshift import early_window_features
 
     cols = NUCLEO + (EXTENDIDAS if extendidas else [])
@@ -64,8 +64,8 @@ def construir_variables(raw: pd.DataFrame, extendidas: bool = True) -> pd.DataFr
                               ratios=COCIENTES, static_cols=["Culture Volume"])
     X = X.rename(columns=_limpiar).rename(columns={"culture_volume": "escala"})
 
-    # Crecimiento relativo de la biomasa en la ventana (primer y ultimo dato
-    # medido). Un cultivo que crece mas rapido agota antes el sustrato.
+    # Relative biomass growth in the window (first and last measured value). A
+    # culture that grows faster exhausts the substrate sooner.
     v = raw[raw["day"] <= VENTANA].sort_values("day").groupby("cult")["VCD"]
     X["vcd_crec_rel"] = v.last() / v.first().replace(0, np.nan)
     return X

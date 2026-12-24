@@ -1,87 +1,85 @@
-"""
-25 - Metricas de tiempo al evento, calibracion, utilidad clinica y coeficientes.
+"""25 - Time-to-event metrics, calibration, clinical utility and coefficients.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-Dos objeciones razonables al modelo de riesgo diario (scripts 12 y 15):
+Two reasonable objections to the daily risk model (scripts 12 and 15):
 
-(a) El AUC POR FILA no es una metrica de supervivencia. Mide si, entre todas
-    las filas cultivo-dia, las que son "hoy es el ultimo dia de produccion"
-    tienen mas riesgo que las demas; mezcla filas del mismo cultivo y no dice
-    nada sobre el ORDEN de los tiempos al evento entre cultivos. Las metricas
-    propias del problema son el indice C en tiempo discreto (concordancia
-    entre el tiempo al evento y la supervivencia predicha, version de Antolini
-    para tiempos discretos) y el AUC dependiente del tiempo (en cada dia t,
-    separar los cultivos que ya hicieron el shift de los que no).
-(b) No se publican los coeficientes. Sin ellos nadie puede reproducir una
-    prediccion ni criticar el modelo; la tabla de razones de momios del script
-    15 no basta porque le faltan el intercepto y los valores de centrado y
-    escala del preprocesamiento.
+(a) The PER-ROW AUC is not a survival metric. It measures whether, among all
+    culture-day rows, those that are "today is the last day of production" have
+    more risk than the rest; it mixes rows of the same culture and says nothing
+    about the ORDER of the times to event between cultures. The proper metrics
+    of the problem are the discrete-time C-index (concordance between the time
+    to event and predicted survival, Antolini's version for discrete times) and
+    the time-dependent AUC (on each day t, separate the cultures that have
+    already shifted from those that have not).
+(b) The coefficients are not published. Without them nobody can reproduce a
+    prediction or criticise the model; the odds-ratio table of script 15 is not
+    enough because it lacks the intercept and the centring and scale values of
+    the preprocessing.
 
-Ademas, un modelo de alarma necesita dos cosas que ningun AUC contesta:
-que tan bien calibrado esta el riesgo diario (si "riesgo 20%" significa que
-ocurre el 20% de las veces) y si usarlo rinde mas que las dos estrategias
-triviales ("alarmar siempre" y "no alarmar nunca") en un rango de umbrales.
+In addition, an alarm model needs two things that no AUC answers: how well
+calibrated the daily risk is (whether "20% risk" means it happens 20% of the
+time) and whether using it yields more than the two trivial strategies ("always
+alarm" and "never alarm") over a range of thresholds.
 
-QUE HACE
+WHAT IT DOES
 
-A. DISCRIMINACION
-   - AUC por fila (el que ya existia), en todas las filas y en los dias >= 4.
-   - Indice C en tiempo discreto: para cada par de cultivos comparables
-     (i con evento en t_i, j todavia en riesgo despues de t_i), es concordante
-     si la supervivencia predicha de i en t_i es menor que la de j.
-     S_c(t) = prod_{s <= t} (1 - h_s) con los riesgos diarios h fuera de fold.
-   - AUC dependiente del tiempo: en cada dia t, entre los cultivos todavia en
-     riesgo al empezar ese dia, separar los que hacen el shift dentro del
-     horizonte (1 dia, y tambien 2 dias, que es la anticipacion pedida) de los
-     que siguen en riesgo despues. El marcador es el riesgo del dia t. No se
-     calcula la version "acumulada" clasica porque despues del shift el
-     cultivo deja de aportar filas y su riesgo ya no se actualiza: cualquier
-     F_c(t) de un cultivo que ya hizo el shift estaria congelado y la
-     comparacion saldria invertida por construccion.
-   Todo con el rival "solo el dia" al lado, que es el que importa.
+A. DISCRIMINATION
+   - Per-row AUC (the one that already existed), on all rows and on days >= 4.
+   - Discrete-time C-index: for each pair of comparable cultures (i with event
+     at t_i, j still at risk after t_i), it is concordant if the predicted
+     survival of i at t_i is lower than that of j.
+     S_c(t) = prod_{s <= t} (1 - h_s) with the out-of-fold daily risks h.
+   - Time-dependent AUC: on each day t, among the cultures still at risk at the
+     start of that day, separate those that shift within the horizon (1 day, and
+     also 2 days, which is the anticipation asked for) from those that remain at
+     risk afterwards. The marker is the risk of day t. The classical
+     "cumulative" version is not computed because after the shift the culture
+     stops contributing rows and its risk is no longer updated: any F_c(t) of a
+     culture that has already shifted would be frozen and the comparison would
+     come out inverted by construction.
+   All with the "day only" rival beside it, which is the one that matters.
 
-B. CALIBRACION del riesgo diario en los dias >= 4: deciles del riesgo
-   predicho contra la frecuencia observada de eventos, con intervalo de
-   Wilson, mas la pendiente y el intercepto de calibracion (regresion
-   logistica de la etiqueta sobre el logit del riesgo predicho: pendiente 1 e
-   intercepto 0 = calibracion perfecta).
+B. CALIBRATION of the daily risk on days >= 4: deciles of predicted risk against
+   the observed event frequency, with Wilson interval, plus the calibration
+   slope and intercept (logistic regression of the label on the logit of the
+   predicted risk: slope 1 and intercept 0 = perfect calibration).
 
-C. CURVA DE DECISION (net benefit) sobre las mismas filas:
+C. DECISION CURVE (net benefit) on the same rows:
        NB(pt) = TP/N - (FP/N) * pt/(1 - pt)
-   con pt el umbral de alarma, frente a "alarmar siempre" (NB = prevalencia -
-   (1 - prevalencia) * pt/(1 - pt)) y "no alarmar nunca" (NB = 0). El umbral
-   pt se lee como el intercambio que acepta el operador: a pt = 0.2 esta
-   dispuesto a revisar 4 cultivos de mas por cada shift anticipado.
+   with pt the alarm threshold, against "always alarm" (NB = prevalence -
+   (1 - prevalence) * pt/(1 - pt)) and "never alarm" (NB = 0). The threshold pt
+   reads as the trade-off the operator accepts: at pt = 0.2 they are willing to
+   check 4 extra cultures for each anticipated shift.
 
-D. COEFICIENTES del modelo final reajustado con TODOS los cultivos (no es el
-   modelo de la validacion: es el que se publicaria). Para cada variable:
-   coeficiente, razon de momios por rango intercuartilico, y los valores de
-   centrado y escala del RobustScaler mas la mediana de imputacion, que es lo
-   unico que hace falta para reproducir una prediccion a mano:
+D. COEFFICIENTS of the final model refitted with ALL cultures (it is not the
+   validation model: it is the one that would be published). For each variable:
+   coefficient, odds ratio per interquartile range, and the centring and scale
+   values of the RobustScaler plus the imputation median, which is all that is
+   needed to reproduce a prediction by hand:
 
-       z = intercepto + suma_j coef_j * (x_j - centro_j) / escala_j
+       z = intercept + sum_j coef_j * (x_j - centre_j) / scale_j
        h = 1 / (1 + exp(-z))
 
-   donde x_j es el valor del dia (si falta, la mediana de imputacion). Se
-   incluyen los indicadores del dia del cultivo (d3..d11 y d12p; el dia 2 es
-   la categoria de referencia), que son el riesgo basal y que el script 12
-   quitaba de su tabla. Para esos indicadores el rango intercuartilico es 0 y
-   RobustScaler deja la escala en 1, asi que su razon de momios es la del dia
-   contra el dia 2. Los IC son los del script 15 (bootstrap de cultivos).
+   where x_j is the value of the day (if missing, the imputation median). The
+   culture-day indicators are included (d3..d11 and d12p; day 2 is the reference
+   category), which are the baseline risk and which script 12 removed from its
+   table. For those indicators the interquartile range is 0 and RobustScaler
+   leaves the scale at 1, so their odds ratio is that of the day against day 2.
+   The CIs are those of script 15 (bootstrap of cultures).
 
-SALIDAS
-   outputs/tablas/25_metricas_evento.csv      (bloques A, B y C, formato largo)
-   outputs/tablas/25_coeficientes_modelo.csv  (bloque D)
-   outputs/figuras/fig6_calibracion_riesgo.png  y copia en docs/figuras/
+OUTPUTS
+   outputs/tablas/25_metricas_evento.csv      (blocks A, B and C, long format)
+   outputs/tablas/25_coeficientes_modelo.csv  (block D)
+   outputs/figuras/fig6_calibracion_riesgo.png  and copy in docs/figuras/
 
-Requiere: el dataset en data/raw/ y el script 11 corrido
+Requires: the dataset in data/raw/ and script 11 run
 (outputs/tablas/etiquetas_evento_tasa.csv).
 
-Ejecutar:  python analysis/25_metricas_evento.py
-           (tarda menos de 1 min; casi todo es el bootstrap de los coeficientes)
+Run:  python analysis/25_metricas_evento.py
+      (takes less than 1 min; almost all of it is the bootstrap of coefficients)
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import shutil
@@ -101,24 +99,24 @@ from _comun import FIGURAS, TABLAS, cargar  # noqa: E402
 warnings.filterwarnings("ignore")
 est = import_module("12_estado_celular")
 c15 = import_module("15_correcciones_auditoria")
-fig19 = import_module("19_figuras")   # paleta y rcParams de las figuras del repo
+fig19 = import_module("19_figuras")   # palette and rcParams of the repo figures
 
-import matplotlib.pyplot as plt  # noqa: E402  (19_figuras ya fijo el backend Agg)
+import matplotlib.pyplot as plt  # noqa: E402  (19_figuras already set the Agg backend)
 
 SEED = 0
 DIA_MINIMO = 4
 DECILES = 10
 UMBRALES_NB = np.round(np.arange(0.02, 0.62, 0.02), 2)
-MIN_POR_GRUPO = 5   # minimo de casos y de controles para reportar un AUC
+MIN_POR_GRUPO = 5   # minimum of cases and of controls to report an AUC
 
 
 # ------------------------------------------------------------------ A
 def curvas_por_cultivo(pp: pd.DataFrame, p: np.ndarray):
-    """Supervivencia discreta por cultivo y su tiempo al evento.
+    """Discrete survival per culture and its time to event.
 
-    S_c(t) = prod_{s <= t} (1 - h_s) con los riesgos diarios fuera de fold.
-    Devuelve {cultivo: Serie S indexada por dia} y una tabla con evento y
-    tiempo (dia del shift, o ultimo dia observado si esta censurado).
+    S_c(t) = prod_{s <= t} (1 - h_s) with the out-of-fold daily risks. Returns
+    {culture: Series S indexed by day} and a table with event and time (shift day,
+    or last observed day if censored).
     """
     d = pp.assign(h=p).sort_values(["cult", "dia"])
     sup, info = {}, []
@@ -132,13 +130,13 @@ def curvas_por_cultivo(pp: pd.DataFrame, p: np.ndarray):
 
 
 def _s_en(S: pd.Series, t: int) -> float:
-    """Supervivencia predicha en el dia t (1 antes del primer dia con filas)."""
+    """Predicted survival at day t (1 before the first day with rows)."""
     previo = S[S.index <= t]
     return float(previo.iloc[-1]) if len(previo) else 1.0
 
 
 def indice_c(sup: dict, info: pd.DataFrame):
-    """Indice C en tiempo discreto (Antolini) sobre pares comparables de cultivos."""
+    """Discrete-time C-index (Antolini) over comparable pairs of cultures."""
     cult = list(info.index)
     evento = info["evento"].to_dict()
     tiempo = info["tiempo"].to_dict()
@@ -150,7 +148,7 @@ def indice_c(sup: dict, info: pd.DataFrame):
         si = _s_en(sup[i], ti)
         for j in cult:
             if j == i or tiempo[j] <= ti:
-                continue  # j tiene que seguir en riesgo despues de ti
+                continue  # j has to remain at risk after ti
             comp += 1
             sj = _s_en(sup[j], ti)
             if si < sj:
@@ -163,23 +161,23 @@ def indice_c(sup: dict, info: pd.DataFrame):
 
 
 def auc_dependiente_del_tiempo(pp: pd.DataFrame, p: np.ndarray, horizonte: int = 1) -> pd.DataFrame:
-    """AUC dependiente del tiempo, con el dia t como punto de prediccion.
+    """Time-dependent AUC, with day t as the prediction point.
 
-    En cada dia t se toman SOLO los cultivos todavia en riesgo al empezar el
-    dia t (los que ya hicieron el shift salieron, y por eso no se puede
-    calcular un AUC "acumulado" clasico: despues del shift el cultivo deja de
-    aportar filas y su riesgo no se sigue actualizando).
+    On each day t ONLY the cultures still at risk at the start of day t are taken
+    (those that have already shifted left, and therefore a classical "cumulative"
+    AUC cannot be computed: after the shift the culture stops contributing rows and
+    its risk is no longer updated).
 
-      horizonte = 1  casos: el shift ocurre el dia t (AUC incidente/dinamico;
-                     es la misma cifra que el "AUC dentro de cada dia" del
-                     script 15, aqui recalculada para publicarla junto con las
-                     demas metricas de tiempo al evento).
-      horizonte = 2  casos: el shift ocurre el dia t o el t+1 (anticipacion de
-                     1-2 dias, que es lo que pidio la Dra. Kontoravdi).
-                     Controles: siguen en riesgo despues de t+1.
+      horizonte = 1  cases: the shift occurs on day t (incident/dynamic AUC; it is
+                     the same figure as the "AUC within each day" of script 15,
+                     recomputed here to publish it with the other time-to-event
+                     metrics).
+      horizonte = 2  cases: the shift occurs on day t or t+1 (anticipation of 1-2
+                     days, which is what Dr. Kontoravdi asked for).
+                     Controls: still at risk after t+1.
 
-    El marcador es el riesgo del dia t (h_t), que se calcula solo con datos
-    hasta t: no hay truncamiento ni uso de informacion futura.
+    The marker is the risk of day t (h_t), computed only with data up to t: there is
+    no truncation and no use of future information.
     """
     d = pp.assign(h=p)
     por_cult = {c: g.set_index("dia") for c, g in d.groupby("cult")}
@@ -205,7 +203,7 @@ def auc_dependiente_del_tiempo(pp: pd.DataFrame, p: np.ndarray, horizonte: int =
 
 # ------------------------------------------------------------------ B
 def wilson(exitos: int, n: int, z: float = 1.96):
-    """Intervalo de Wilson para una proporcion (no degenera con 0 eventos)."""
+    """Wilson interval for a proportion (does not degenerate with 0 events)."""
     if n == 0:
         return (np.nan, np.nan)
     p = exitos / n
@@ -216,11 +214,11 @@ def wilson(exitos: int, n: int, z: float = 1.96):
 
 
 def calibracion(y: np.ndarray, p: np.ndarray, grupos: int = DECILES) -> pd.DataFrame:
-    """Riesgo predicho medio contra frecuencia observada, por grupos de riesgo."""
+    """Mean predicted risk against observed frequency, by risk groups."""
     s = pd.Series(p)
     try:
         corte = pd.qcut(s.rank(method="first"), grupos, labels=False)
-    except ValueError:  # demasiados empates o muy pocas filas
+    except ValueError:  # too many ties or too few rows
         corte = pd.Series(np.zeros(len(s), dtype=int))
     filas = []
     for k, idx in pd.Series(corte).groupby(corte):
@@ -234,13 +232,13 @@ def calibracion(y: np.ndarray, p: np.ndarray, grupos: int = DECILES) -> pd.DataF
 
 
 def pendiente_calibracion(y: np.ndarray, p: np.ndarray, iteraciones: int = 50):
-    """Pendiente e intercepto de calibracion (regresion sobre el logit del riesgo).
+    """Calibration slope and intercept (regression on the logit of the risk).
 
-    Se ajusta por Newton-Raphson aqui mismo, en diez lineas, y NO con
-    LogisticRegression: la regresion de scikit-learn viene regularizada por
-    omision (y la forma de apagar la penalizacion cambio entre versiones), lo
-    que encogeria justo el coeficiente que se quiere medir. Pendiente 1 e
-    intercepto 0 = calibracion perfecta.
+    It is fitted by Newton-Raphson right here, in ten lines, and NOT with
+    LogisticRegression: the scikit-learn regression comes regularized by default
+    (and the way to switch the penalty off changed between versions), which would
+    shrink precisely the coefficient being measured. Slope 1 and intercept 0 =
+    perfect calibration.
     """
     q = np.clip(p, 1e-6, 1 - 1e-6)
     X = np.column_stack([np.ones(len(q)), np.log(q / (1 - q))])
@@ -259,7 +257,7 @@ def pendiente_calibracion(y: np.ndarray, p: np.ndarray, iteraciones: int = 50):
 
 # ------------------------------------------------------------------ C
 def curva_decision(y: np.ndarray, p: np.ndarray, umbrales=UMBRALES_NB) -> pd.DataFrame:
-    """Net benefit del modelo frente a alarmar siempre y no alarmar nunca."""
+    """Net benefit of the model against always alarming and never alarming."""
     n = len(y)
     prev = y.mean()
     filas = []
@@ -278,11 +276,11 @@ def curva_decision(y: np.ndarray, p: np.ndarray, umbrales=UMBRALES_NB) -> pd.Dat
 
 # ------------------------------------------------------------------ D
 def tabla_coeficientes(pp: pd.DataFrame, cols, dia) -> pd.DataFrame:
-    """Modelo final con todos los cultivos: coeficientes y preprocesamiento.
+    """Final model with all cultures: coefficients and preprocessing.
 
-    El pipeline es el del script 15 (imputacion por mediana + RobustScaler +
-    regresion logistica), reajustado SIN particiones: es el modelo que se
-    publicaria. Los IC vienen del bootstrap de cultivos del mismo script.
+    The pipeline is that of script 15 (median imputation + RobustScaler + logistic
+    regression), refitted WITHOUT splits: it is the model that would be published.
+    The CIs come from the bootstrap of cultures of the same script.
     """
     full = c15.modelo_robusto().fit(pp[cols], pp["y"])
     imp, esc, lr = full.named_steps["i"], full.named_steps["s"], full.named_steps["m"]
@@ -301,7 +299,7 @@ def tabla_coeficientes(pp: pd.DataFrame, cols, dia) -> pd.DataFrame:
                       "centro_mediana": esc.center_,
                       "escala_iqr": esc.scale_,
                       "mediana_imputacion": imp.statistics_})
-    ic = c15.razones_momios(pp, cols, cols)        # IC por bootstrap de cultivos
+    ic = c15.razones_momios(pp, cols, cols)        # CI by bootstrap of cultures
     t = t.merge(ic.rename_axis("variable").reset_index()[["variable", "ic_bajo", "ic_alto"]],
                 on="variable", how="left")
     t["ic_excluye_1"] = (t["ic_bajo"] > 1) | (t["ic_alto"] < 1)
@@ -313,30 +311,30 @@ def tabla_coeficientes(pp: pd.DataFrame, cols, dia) -> pd.DataFrame:
     return pd.concat([t, intercepto], ignore_index=True)
 
 
-# ------------------------------------------------------------------ figura
+# ------------------------------------------------------------------ figure
 def figura(cal: pd.DataFrame, nb: pd.DataFrame, nombre="fig6_calibracion_riesgo.png") -> Path:
     fig, ax = plt.subplots(1, 2, figsize=(9.2, 3.8))
 
     a = ax[0]
     a.plot([0, cal["riesgo_predicho"].max() * 1.1], [0, cal["riesgo_predicho"].max() * 1.1],
-           color=fig19.GRIS, lw=1, ls="--", label="calibracion perfecta")
+           color=fig19.GRIS, lw=1, ls="--", label="perfect calibration")
     a.errorbar(cal["riesgo_predicho"], cal["observado"],
                yerr=[cal["observado"] - cal["ic_bajo"], cal["ic_alto"] - cal["observado"]],
                fmt="o", color=fig19.AZUL, ecolor=fig19.AZUL, elinewidth=1,
-               capsize=2, ms=4, label=f"deciles de riesgo (dias >= {DIA_MINIMO})")
-    a.set_xlabel("riesgo diario predicho")
-    a.set_ylabel("frecuencia observada del shift")
-    a.set_title("Calibracion del riesgo diario", loc="left")
+               capsize=2, ms=4, label=f"risk deciles (days >= {DIA_MINIMO})")
+    a.set_xlabel("predicted daily risk")
+    a.set_ylabel("observed shift frequency")
+    a.set_title("Calibration of the daily risk", loc="left")
     a.legend(frameon=False, fontsize=8)
 
     b = ax[1]
-    b.plot(nb["umbral"], nb["nb_modelo"], color=fig19.AZUL, lw=1.6, label="modelo de riesgo")
-    b.plot(nb["umbral"], nb["nb_siempre"], color=fig19.NARANJA, lw=1.2, label="alarmar siempre")
-    b.plot(nb["umbral"], nb["nb_nunca"], color=fig19.GRIS, lw=1.2, ls="--", label="no alarmar nunca")
+    b.plot(nb["umbral"], nb["nb_modelo"], color=fig19.AZUL, lw=1.6, label="risk model")
+    b.plot(nb["umbral"], nb["nb_siempre"], color=fig19.NARANJA, lw=1.2, label="always alarm")
+    b.plot(nb["umbral"], nb["nb_nunca"], color=fig19.GRIS, lw=1.2, ls="--", label="never alarm")
     b.set_ylim(min(-0.02, nb["nb_modelo"].min() - 0.01), max(nb["nb_modelo"].max(), 0.01) * 1.25)
-    b.set_xlabel("umbral de alarma")
-    b.set_ylabel("beneficio neto")
-    b.set_title("Curva de decision", loc="left")
+    b.set_xlabel("alarm threshold")
+    b.set_ylabel("net benefit")
+    b.set_title("Decision curve", loc="left")
     b.legend(frameon=False, fontsize=8)
 
     fig.tight_layout()
@@ -350,11 +348,11 @@ def figura(cal: pd.DataFrame, nb: pd.DataFrame, nombre="fig6_calibracion_riesgo.
 
 
 def main() -> None:
-    raw = cargar("Raw Data")          # avisa claro si falta el dataset
+    raw = cargar("Raw Data")          # warns clearly if the dataset is missing
     archivo_et = TABLAS / "etiquetas_evento_tasa.csv"
     if not archivo_et.exists():
         raise FileNotFoundError(
-            f"No esta {archivo_et}.\nCorre antes: python analysis/11_definicion_final.py"
+            f"{archivo_et} is missing.\nRun first: python analysis/11_definicion_final.py"
         )
     raw_l, _ = c15.qc_gases(raw)
     et = pd.read_csv(archivo_et, index_col="cult")
@@ -362,44 +360,44 @@ def main() -> None:
     pp = est.persona_periodo(raw_l, et, adelanto=1)
     dia = [f"d{k}" for k in range(3, 12)] + ["d12p"]
     m3 = dia + ["temperatura", "bajo_T_hoy", "baja_T_manana"] + list(est.MEDICIONES.values()) + ["dvcd"]
-    print(f"{len(pp)} filas, {pp['cult'].nunique()} cultivos, {int(pp['y'].sum())} eventos")
+    print(f"{len(pp)} rows, {pp['cult'].nunique()} cultures, {int(pp['y'].sum())} events")
 
     p0 = c15.predicciones_fuera_de_fold(pp, dia)
     p3 = c15.predicciones_fuera_de_fold(pp, m3)
     y = pp["y"].to_numpy()
     tarde = (pp["dia"] >= DIA_MINIMO).to_numpy()
 
-    print("\n=== A. Discriminacion ===")
+    print("\n=== A. Discrimination ===")
     sup3, info = curvas_por_cultivo(pp, p3)
     sup0, _ = curvas_por_cultivo(pp, p0)
     c3, pares = indice_c(sup3, info)
     c0, _ = indice_c(sup0, info)
     auc_fila, auc_fila4 = roc_auc_score(y, p3), roc_auc_score(y[tarde], p3[tarde])
     auc0_fila4 = roc_auc_score(y[tarde], p0[tarde])
-    print(f"AUC por fila: {auc_fila:.3f} (todas) | {auc_fila4:.3f} (dias >= {DIA_MINIMO}); "
-          f"solo dia {auc0_fila4:.3f}")
-    print(f"indice C en tiempo discreto: M3 {c3:.3f} | solo dia {c0:.3f} ({pares} pares comparables)")
+    print(f"per-row AUC: {auc_fila:.3f} (all) | {auc_fila4:.3f} (days >= {DIA_MINIMO}); "
+          f"day only {auc0_fila4:.3f}")
+    print(f"discrete-time C-index: M3 {c3:.3f} | day only {c0:.3f} ({pares} comparable pairs)")
     td = pd.concat([auc_dependiente_del_tiempo(pp, p3, h) for h in (1, 2)], ignore_index=True)
-    print("AUC dependiente del tiempo (cultivos en riesgo ese dia, marcador = riesgo del dia):")
+    print("time-dependent AUC (cultures at risk that day, marker = risk of the day):")
     print(td.round(3).to_string(index=False))
 
-    print("\n=== B. Calibracion (dias >= 4) ===")
+    print("\n=== B. Calibration (days >= 4) ===")
     cal = calibracion(y[tarde], p3[tarde])
     pend, inter = pendiente_calibracion(y[tarde], p3[tarde])
     print(cal.round(3).to_string(index=False))
-    print(f"pendiente de calibracion {pend:.2f} (1 = perfecta), intercepto {inter:+.2f} (0 = perfecto)")
+    print(f"calibration slope {pend:.2f} (1 = perfect), intercept {inter:+.2f} (0 = perfect)")
 
-    print("\n=== C. Curva de decision (dias >= 4) ===")
+    print("\n=== C. Decision curve (days >= 4) ===")
     nb = curva_decision(y[tarde], p3[tarde])
     util = nb[(nb["nb_modelo"] > nb["nb_siempre"]) & (nb["nb_modelo"] > 0)]
     print(nb[nb["umbral"].isin([0.1, 0.2, 0.3, 0.4, 0.5])].round(4).to_string(index=False))
     if len(util):
-        print(f"el modelo rinde mas que las dos estrategias triviales entre los umbrales "
-              f"{util['umbral'].min():.2f} y {util['umbral'].max():.2f}")
+        print(f"the model yields more than the two trivial strategies between thresholds "
+              f"{util['umbral'].min():.2f} and {util['umbral'].max():.2f}")
     else:
-        print("el modelo NO supera a las dos estrategias triviales en ningun umbral probado")
+        print("the model does NOT beat the two trivial strategies at any threshold tested")
 
-    # ---- salida larga con los tres bloques
+    # ---- long-format output with the three blocks
     filas = [
         {"bloque": "discriminacion", "detalle": "AUC por fila, todas las filas",
          "n": len(pp), "eventos": int(y.sum()), "valor": auc_fila},
@@ -434,17 +432,17 @@ def main() -> None:
     met = pd.DataFrame(filas)
     met.round(5).to_csv(TABLAS / "25_metricas_evento.csv", index=False)
 
-    print("\n=== D. Coeficientes del modelo final (todos los cultivos) ===")
+    print("\n=== D. Coefficients of the final model (all cultures) ===")
     coef = tabla_coeficientes(pp, m3, dia)
     coef.round(5).to_csv(TABLAS / "25_coeficientes_modelo.csv", index=False)
     print(coef[["variable", "tipo", "coeficiente", "or_por_iqr", "ic_bajo", "ic_alto"]]
           .round(3).to_string(index=False))
-    print("\nPara reproducir una prediccion a mano: z = intercepto + suma coef*(x - centro)/escala, "
-          "h = 1/(1+exp(-z)); los faltantes se sustituyen por mediana_imputacion.")
+    print("\nTo reproduce a prediction by hand: z = intercept + sum coef*(x - centre)/scale, "
+          "h = 1/(1+exp(-z)); missing values are replaced by mediana_imputacion.")
 
     ruta = figura(cal, nb)
-    print(f"\nTablas en {TABLAS}: 25_metricas_evento.csv y 25_coeficientes_modelo.csv")
-    print(f"Figura en {FIGURAS / 'fig6_calibracion_riesgo.png'} | copia para el README en {ruta}")
+    print(f"\nTables in {TABLAS}: 25_metricas_evento.csv and 25_coeficientes_modelo.csv")
+    print(f"Figure in {FIGURAS / 'fig6_calibracion_riesgo.png'} | copy for the README in {ruta}")
 
 
 if __name__ == "__main__":

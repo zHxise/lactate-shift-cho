@@ -1,49 +1,49 @@
-"""
-27 - Escalera de parsimonia, metrica comun y el rival que solo mira el pH.
+"""27 - Parsimony ladder, common metric and the rival that only looks at pH.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-Tres objeciones de revision que el manuscrito no respondia:
+Three objections that the manuscript did not answer:
 
-1. "El modelo tiene 23 coeficientes y 100 eventos (EPV ~ 4.3). Con la VCD del
-   dia 3 explicando R2 = 0.46 del dia del shift y una razon de momios de 15,
-   lo mas probable es que el modelo sea, en la practica, 'dia + VCD'. El rival
-   que falta no es el dia solo: es dia + VCD."
-   -> Escalera de parsimonia: se anade una variable a la vez y se mide cuanto
-      aporta cada escalon, con el mismo protocolo del script 15.
+1. "The model has 23 coefficients and 100 events (EPV ~ 4.3). With day-3 VCD
+   explaining R2 = 0.46 of the shift day and an odds ratio of 15, most likely the
+   model is in practice 'day + VCD'. The missing rival is not day only: it is
+   day + VCD."
+   -> Parsimony ladder: one variable is added at a time and how much each step
+      contributes is measured, with the same protocol as script 15.
 
-2. "El resumen compara 0.898 fuera de fold contra 0.727 dentro de muestra.
-   Son dos protocolos distintos."
-   -> Metrica comun: AUC dentro del dia, ponderada por eventos. No la infla el
-      calendario. Un modelo que solo conoce el dia produce la MISMA prediccion
-      para todos los cultivos en riesgo ese dia, asi que su valor verdadero es
-      0.5 exacto. Cualquier desviacion de 0.5 en la version fuera de fold es
-      sesgo de exclusion y nada mas, asi que esta metrica sirve ademas de
-      MEDIDOR del sesgo: aqui lo mide en 0.5 - 0.178 = 0.322 puntos de AUC.
+2. "The abstract compares 0.898 out of fold against 0.727 in sample. They are two
+   different protocols."
+   -> Common metric: within-day AUC, weighted by events. The calendar does not
+      inflate it. A model that only knows the day produces the SAME prediction
+      for all cultures at risk that day, so its true value is exactly 0.5. Any
+      departure from 0.5 in the out-of-fold version is exclusion bias and nothing
+      else, so this metric also serves as a METER of the bias: here it measures
+      it as 0.5 - 0.178 = 0.322 AUC points.
 
-3. "Li et al. (2026) detectan el interruptor automaticamente con el pH y la
-   alimentacion. Si el pH basta, el modelo completo sobra."
-   -> Rival de pH: dia + pH + cambio diario de pH. Es lo mas cerca que se puede
-      estar de Li con este dataset (hay pH diario, no hay regimen de
-      alimentacion). No es su modelo: es su SENAL, evaluada aqui con el mismo
-      protocolo. Si ese rival alcanza al modelo completo, la contribucion del
-      resto de las mediciones no se sostiene.
+3. "Li et al. (2026) detect the switch automatically with pH and feeding. If pH
+   is enough, the full model is superfluous."
+   -> pH rival: day + pH + daily change of pH. It is the closest one can get to
+      Li with this dataset (there is daily pH, there is no feeding regime). It is
+      not their model: it is their SIGNAL, evaluated here with the same
+      protocol. If that rival catches up with the full model, the contribution of
+      the rest of the measurements does not hold.
 
-Todo esto es POST HOC, pedido en revision. No estaba en ningun protocolo previo.
+All of this is POST HOC, requested in review. It was not in any previous
+protocol.
 
-4. "Las cifras de la tabla de referencias no salen de ningun archivo del
-   repositorio."
-   -> Se recalculan aqui, con el mismo protocolo y la misma corrida, las dos
-      referencias basadas en lactato medido y el gradient boosting, de modo que
-      toda la tabla del manuscrito sea reproducible con un solo script.
+4. "The figures of the references table do not come from any file of the
+   repository."
+   -> They are recomputed here, with the same protocol and the same run: the two
+      references based on measured lactate and the gradient boosting, so that the
+      whole table of the manuscript is reproducible with a single script.
 
-SALIDA
+OUTPUT
    outputs/tablas/27_parsimonia.csv
    outputs/tablas/27_metrica_comun.csv
 
-Ejecutar:  python analysis/27_parsimonia_y_rivales.py
+Run:  python analysis/27_parsimonia_y_rivales.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -69,19 +69,18 @@ DIA_MINIMO = 4
 
 
 def auc_dentro_del_dia(pp: pd.DataFrame, p: np.ndarray) -> tuple:
-    """AUC calculada DENTRO de cada dia y promediada con peso = eventos de ese dia.
+    """AUC computed WITHIN each day and averaged with weight = events of that day.
 
-    Por que es la metrica comun que pedia la revision: compara entre si a los
-    cultivos que ese dia siguen en riesgo. El calendario es constante dentro de
-    un dia, asi que un modelo que solo conoce el dia predice lo mismo para
-    todos y su AUC verdadera es 0.5 exacta (empates en todos los pares).
+    Why it is the common metric the review asked for: it compares with each other the
+    cultures that are still at risk that day. The calendar is constant within a day,
+    so a model that only knows the day predicts the same for all and its true AUC is
+    exactly 0.5 (ties in all pairs).
 
-    Fuera de fold eso deja de cumplirse, y no porque el modelo aprenda nada:
-    cada particion entrena sin el cultivo evaluado, su evento sale de la
-    frecuencia de ese dia y su riesgo baja. Por eso la version fuera de fold de
-    esta metrica mide el sesgo de exclusion en estado puro. Se reportan las
-    dos: la de todos los datos (0.5 para el rival, por construccion) y la de
-    fuera de fold.
+    Out of fold that stops holding, and not because the model learns anything: each
+    split trains without the evaluated culture, its event leaves the frequency of
+    that day and its risk goes down. That is why the out-of-fold version of this
+    metric measures exclusion bias in pure form. Both are reported: the all-data one
+    (0.5 for the rival, by construction) and the out-of-fold one.
     """
     d = pp.assign(p=p)
     num = den = 0.0
@@ -98,7 +97,7 @@ def auc_dentro_del_dia(pp: pd.DataFrame, p: np.ndarray) -> tuple:
 
 
 def ic_auc_dentro_del_dia(pp, p, n=N_BOOT):
-    """IC de la metrica comun remuestreando cultivos completos."""
+    """CI of the common metric resampling whole cultures."""
     rng = np.random.default_rng(SEED)
     cultivos = pp["cult"].unique()
     idx = {c: np.where(pp["cult"].to_numpy() == c)[0] for c in cultivos}
@@ -121,11 +120,11 @@ def main() -> None:
     et = pd.read_csv(TABLAS / "etiquetas_evento_tasa.csv", index_col="cult")
     pp = est.persona_periodo(raw_l, et, adelanto=1)
 
-    # cambio diario de pH: la senal que usa Li et al. (2026) para detectar el switch
+    # daily change of pH: the signal Li et al. (2026) use to detect the switch
     pp = pp.sort_values(["cult", "dia"]).reset_index(drop=True)
     pp["dph"] = pp.groupby("cult")["ph"].diff()
 
-    # lactato medido hasta hoy: solo para las referencias, nunca para el modelo
+    # lactate measured up to today: only for the references, never for the model
     lac = (raw_l.sort_values("day").set_index(["cult", "day"])["[Lactate]"])
     pp["lactato"] = [lac.get((c, d), np.nan) for c, d in zip(pp["cult"], pp["dia"])]
     pp["lactato"] = pp.groupby("cult")["lactato"].ffill()
@@ -142,7 +141,7 @@ def main() -> None:
         "P3_dia_vcd_dvcd_ph": dia + ["vcd", "dvcd", "ph"],
         "R_pH_solo": dia + ["ph", "dph"],
         "M3_completo": dia + receta + mediciones,
-        # referencias basadas en el lactato medido (las de la tabla del manuscrito)
+        # references based on measured lactate (those of the manuscript table)
         "Ref_dia_lactato": dia + ["lactato", "dlactato"],
         "M3_mas_lactato": dia + receta + mediciones + ["lactato", "dlactato"],
     }
@@ -151,8 +150,8 @@ def main() -> None:
     y = pp["y"].to_numpy()
     n_ev = int(y.sum())
     pred = {k: c15.predicciones_fuera_de_fold(pp, v) for k, v in escalera.items()}
-    # mismas variables, ajustadas con TODOS los cultivos: sin sesgo de exclusion,
-    # pero optimistas para los modelos con muchas variables. Solo para medir el sesgo.
+    # same variables, fitted with ALL cultures: without exclusion bias, but
+    # optimistic for models with many variables. Only to measure the bias.
     dentro = {k: c15.modelo_robusto().fit(pp[v], pp["y"]).predict_proba(pp[v])[:, 1]
               for k, v in escalera.items()}
 
@@ -174,10 +173,10 @@ def main() -> None:
         })
     res = pd.DataFrame(filas)
 
-    # diferencias pareadas entre escalones consecutivos y contra el modelo completo
+    # paired differences between consecutive steps and against the full model
     pp4 = pp[tarde].reset_index(drop=True)
     orden = list(escalera)
-    pares = [(orden[i], orden[i - 1]) for i in range(1, 4)]          # escalones
+    pares = [(orden[i], orden[i - 1]) for i in range(1, 4)]          # steps
     pares += [("M3_completo", "P3_dia_vcd_dvcd_ph"), ("M3_completo", "P1_dia_vcd"),
               ("M3_completo", "R_pH_solo"), ("R_pH_solo", "R0_dia"),
               ("M3_completo", "Ref_dia_lactato"), ("M3_mas_lactato", "M3_completo"),
@@ -191,32 +190,32 @@ def main() -> None:
                      "ic_excluye_0": bool(ic[0] > 0 or ic[1] < 0)})
     difs = pd.DataFrame(difs)
 
-    print(f"{len(pp)} filas, {pp['cult'].nunique()} cultivos, {n_ev} eventos\n")
-    print("=== Escalera de parsimonia (AUC fuera de fold, dias >= 4) ===")
+    print(f"{len(pp)} rows, {pp['cult'].nunique()} cultures, {n_ev} events\n")
+    print("=== Parsimony ladder (out-of-fold AUC, days >= 4) ===")
     print(res.round(4).to_string(index=False))
-    print("\n=== Diferencias pareadas (IC 95% por bootstrap de cultivos) ===")
+    print("\n=== Paired differences (95% CI by bootstrap of cultures) ===")
     print(difs.round(4).to_string(index=False))
 
     res.round(5).to_csv(TABLAS / "27_parsimonia.csv", index=False)
     difs.round(5).to_csv(TABLAS / "27_metrica_comun.csv", index=False)
 
     sesgo = res.set_index("modelo").loc["R0_dia"]
-    print(f"\nSesgo de exclusion medido con la metrica comun: "
-          f"{sesgo['auc_dentro_del_dia_todos_los_datos']:.3f} con todos los datos "
-          f"(0.5 por construccion) contra {sesgo['auc_dentro_del_dia']:.3f} fuera de fold.")
-    print("\nLectura:")
+    print(f"\nExclusion bias measured with the common metric: "
+          f"{sesgo['auc_dentro_del_dia_todos_los_datos']:.3f} with all data "
+          f"(0.5 by construction) against {sesgo['auc_dentro_del_dia']:.3f} out of fold.")
+    print("\nReading:")
     d = difs.set_index("comparacion")
     if d.loc["M3_completo - P1_dia_vcd", "ic_excluye_0"]:
-        print("  El modelo completo supera a 'dia + VCD': las demas mediciones aportan.")
+        print("  The full model beats 'day + VCD': the other measurements contribute.")
     else:
-        print("  El modelo completo NO supera claramente a 'dia + VCD': hay que decir que")
-        print("  en la practica el modelo es dia + VCD y presentar el parsimonioso.")
+        print("  The full model does NOT clearly beat 'day + VCD': it must be said that")
+        print("  in practice the model is day + VCD and present the parsimonious one.")
     if d.loc["M3_completo - R_pH_solo", "ic_excluye_0"]:
-        print("  El modelo completo supera al rival que solo mira el pH (la senal de Li 2026).")
+        print("  The full model beats the rival that only looks at pH (the signal of Li 2026).")
     else:
-        print("  El rival del pH ALCANZA al modelo completo: el pH basta, como sugiere Li 2026.")
-    print(f"\nTablas en {TABLAS}")
-    print("Analisis POST HOC pedido en revision.")
+        print("  The pH rival CATCHES UP with the full model: pH is enough, as Li 2026 suggests.")
+    print(f"\nTables in {TABLAS}")
+    print("POST HOC analysis requested in review.")
 
 
 if __name__ == "__main__":

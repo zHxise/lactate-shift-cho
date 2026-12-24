@@ -1,4 +1,4 @@
-"""Tests de la construccion de variables de la ventana temprana."""
+"""Tests of the construction of early-window variables."""
 
 import numpy as np
 import pandas as pd
@@ -41,7 +41,7 @@ class TestSinFuga:
         pd.testing.assert_frame_equal(fc, fl)
 
     def test_hueco_hereda_del_dia_anterior_no_del_posterior(self):
-        # faltan los dias 3 y 4: el ultimo valor debe ser el del dia 2
+        # days 3 and 4 are missing: the last value must be that of day 2
         df = pd.DataFrame({"culture": "A", "day": [1, 2, 5],
                            "lactate": [1.0, 2.0, 99.0]})
         f = early_window_features(df, id_col="culture", day_col="day",
@@ -49,7 +49,7 @@ class TestSinFuga:
         assert f.loc["A", "lactate_last"] == 2.0
 
     def test_pendiente_y_promedio_solo_con_dias_medidos(self):
-        """Los dias rellenados no deben entrar como puntos de la regresion."""
+        """Filled days must not enter as points of the regression."""
         df = pd.DataFrame({"culture": "A", "day": [1, 2, 4],
                            "lactate": [1.0, 2.0, 10.0]})
         f = early_window_features(df, id_col="culture", day_col="day",
@@ -61,7 +61,7 @@ class TestSinFuga:
     def test_dias_repetidos_fallan(self):
         df = pd.DataFrame({"culture": "A", "day": [1, 2, 2, 3],
                            "lactate": [1.0, 2.0, 2.1, 3.0]})
-        with pytest.raises(ValueError, match="repetidos"):
+        with pytest.raises(ValueError, match="repeated"):
             early_window_features(df, id_col="culture", day_col="day",
                                   value_cols=["lactate"], window=4)
 
@@ -78,12 +78,12 @@ class TestSinFuga:
 
 class TestVariables:
     def test_cuenta_dias_medidos_no_dias_rellenados(self):
-        """_n cuenta mediciones reales, no dias rellenados con ffill."""
+        """_n counts real measurements, not days filled with ffill."""
         df = pd.DataFrame({"culture": "A", "day": [1, 3], "lactate": [1.0, 3.0]})
         f = early_window_features(df, id_col="culture", day_col="day",
                                   value_cols=["lactate"], window=4)
-        assert f.loc["A", "lactate_n"] == 2, "solo se midieron los dias 1 y 3"
-        assert np.isfinite(f.loc["A", "lactate_last"]), "pero el ffill si llena el dia 4"
+        assert f.loc["A", "lactate_n"] == 2, "only days 1 and 3 were measured"
+        assert np.isfinite(f.loc["A", "lactate_last"]), "but the ffill does fill day 4"
 
         df2 = pd.DataFrame({"culture": "A", "day": [3, 4], "lactate": [1.0, 3.0]})
         f2 = early_window_features(df2, id_col="culture", day_col="day",

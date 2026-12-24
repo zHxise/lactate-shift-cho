@@ -1,61 +1,60 @@
-"""
-20 - Dos modificaciones del modelo 2 sugeridas por la revision de literatura (tarea 6).
+"""20 - Two modifications of model 2 suggested by the literature review.
 
-A. CONSUMO SATURABLE POR CELULA
-   El modelo 2 consume lactato como k*L*IVCD (primer orden en L). La
-   literatura mide tasas especificas de consumo casi constantes mientras hay
-   lactato (Lopez-Meza 2016; Okamura 2024; Ben Yahia 2017) o usa una forma
-   saturable (Xing 2024; Wang 2026). Aqui:
-       consumo = F * q_c * L/(K + L) * IVCD
-   K grande  -> vuelve al primer orden (k = q_c/K): la prueba es anidada.
-   K pequeno -> casi orden cero: consume a tasa constante hasta agotar.
-   K NO se ajusta con los cultivos de prueba: en cada fold se elige de una
-   rejilla con el error de ajuste en los cultivos de entrenamiento.
-   Diagnostico previo sin modelo (en este script, parte 0): la tasa especifica
-   de consumo despues del shift contra el lactato relativo al pico del cultivo.
+A. SATURABLE PER-CELL CONSUMPTION
+   Model 2 consumes lactate as k*L*IVCD (first order in L). The literature
+   measures almost constant specific consumption rates while there is lactate
+   (Lopez-Meza 2016; Okamura 2024; Ben Yahia 2017) or uses a saturable form
+   (Xing 2024; Wang 2026). Here:
+       consumption = F * q_c * L/(K + L) * IVCD
+   large K -> back to first order (k = q_c/K): the test is nested.
+   small K -> almost zero order: consumes at a constant rate until depletion.
+   K is NOT fitted with the test cultures: in each fold it is chosen from a grid
+   with the fitting error on the training cultures.
+   Previous diagnosis without a model (in this script, part 0): the specific
+   consumption rate after the shift against lactate relative to the culture's
+   peak.
 
-B. EL SHIFT COMO EVENTO DEL CULTIVO (MEZCLA DE TRAYECTORIAS)
-   El modelo 2 mezcla TASAS: un dia con F = 0.5 produce a la mitad y consume
-   a la mitad. Eso equivale a leer F como fraccion de celulas que ya cambiaron
-   (como Wang 2026). Nuestro F es otra cosa: la probabilidad de que el cultivo
-   ya haya cambiado. La forma coherente con esa lectura es promediar
-   TRAYECTORIAS: simular un cambio brusco en cada dia posible tau y pesar
-   cada trayectoria por P(tau) = F_tau - F_(tau-1); el resto (1 - F_ultimo)
-   es "no cambia en la ventana".
+B. THE SHIFT AS A CULTURE EVENT (MIXTURE OF TRAJECTORIES)
+   Model 2 mixes RATES: a day with F = 0.5 produces at half and consumes at half.
+   That amounts to reading F as the fraction of cells that have already changed
+   (as Wang 2026). Our F is something else: the probability that the culture has
+   already changed. The form coherent with that reading is to average
+   TRAJECTORIES: simulate an abrupt change on each possible day tau and weight
+   each trajectory by P(tau) = F_tau - F_(tau-1); the rest (1 - F_last) is
+   "does not change within the window".
 
-Las dos se evaluan con interruptor perfecto (shift real: aisla la cinetica)
-y con F predicho (uso real), con la misma particion y validacion agrupada
-por cultivo que los scripts 17 y 18. Tambien se repite el control de
-estructura (riesgo solo con el dia) con el consumo nuevo, para ver si la
-conclusion "la estructura sola no aporta" cambia.
+Both are evaluated with a perfect switch (labelled shift: isolates the kinetics)
+and with predicted F (real use), with the same split and validation grouped by
+culture as scripts 17 and 18. The structure control (risk with day only) is also
+repeated with the new consumption, to see whether the conclusion "the structure
+alone adds nothing" changes.
 
-PISO DEL CONSUMO (correccion de la auditoria): con datos
-min-max el 0 es el minimo del dataset, no necesariamente lactato cero. La
-forma saturable usa (L - L*)+ / (K + (L - L*)+), donde L* es el nivel de
-lactato normalizado al que se detiene el consumo. (K, L*) se eligen juntos en
-cada fold solo con los cultivos de entrenamiento. Una version anterior
-probaba solo L* <= 0 y concluia que "los datos prefieren L* = 0"; eso era
-circular y quedo descartado. L* NO se interpreta como concentracion.
+CONSUMPTION FLOOR (correction from a later review): with min-max data 0 is the
+minimum of the dataset, not necessarily zero lactate. The saturable form uses
+(L - L*)+ / (K + (L - L*)+), where L* is the normalized lactate level at which
+consumption stops. (K, L*) are chosen together in each fold with the training
+cultures only. An earlier version tried only L* <= 0 and concluded that "the data
+prefer L* = 0"; that was circular and was discarded. L* is NOT interpreted as a
+concentration.
 
-Todos los ajustes usan alfa propia por cultivo de entrenamiento (efectos
-fijos; ver m1.ajustar_ef).
+All fits use each training culture's own alfa (fixed effects; see m1.ajustar_ef).
 
-Metrica adicional (sugerida por la auditoria): REINICIO en el shift. Con el
-shift real, se simula desde el lactato observado el dia del shift en
-adelante; asi solo cuenta la forma del consumo, no lo que paso antes.
+Additional metric (suggested by the review): RESTART at the shift. With the
+labelled shift, simulation starts from the lactate observed on the shift day
+onwards; thus only the shape of consumption counts, not what happened before.
 
-REGLAS DE DECISION (fijadas antes de correr):
-  A se adopta si, con interruptor perfecto Y con F predicho, el RMSE de los
-    dias posteriores al shift mejora sobre el primer orden con IC pareado
-    (bootstrap por cultivo) completamente < 0, y la K elegida no queda en el
-    extremo superior de la rejilla en la mayoria de los folds.
-  B se adopta si mejora el RMSE posterior al shift sobre la mezcla de tasas
-    con IC < 0 y no empeora el acierto del dia exacto.
-Si no se cumplen, se reporta igual: tambien es resultado.
+DECISION RULES (fixed before running):
+  A is adopted if, with a perfect switch AND with predicted F, the RMSE of the
+    days after the shift improves over first order with a paired CI (bootstrap by
+    culture) completely < 0, and the chosen K does not sit at the upper end of
+    the grid in most folds.
+  B is adopted if it improves the post-shift RMSE over the mixture of rates with
+    CI < 0 and does not worsen the exact-day hit rate.
+If they are not met, it is reported all the same: that is also a result.
 
-Ejecutar:  python analysis/20_consumo_y_mezcla.py
+Run:  python analysis/20_consumo_y_mezcla.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import warnings
@@ -75,16 +74,16 @@ c15 = import_module("15_correcciones_auditoria")
 m1 = import_module("17_modelo1_crecimiento")
 m2 = import_module("18_modelo2_dos_estados")
 
-# K en unidades de lactato normalizado (los picos suelen estar entre 0.1 y 0.4).
-# np.inf = primer orden (la forma actual).
+# K in units of normalized lactate (peaks are usually between 0.1 and 0.4).
+# np.inf = first order (the current form).
 REJILLA_K = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0]
-# piso L* (en lactato normalizado): positivo = el consumo para por encima del 0 de los datos
+# floor L* (in normalized lactate): positive = consumption stops above the data's 0
 REJILLA_PISO = [-0.05, -0.02, 0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.07]
-LINEAL = (np.inf, 0.0)  # primer orden
+LINEAL = (np.inf, 0.0)  # first order
 
 
 def g(L, forma):
-    """Dependencia del consumo con el lactato. forma = (K, piso). K = inf -> primer orden."""
+    """Dependence of consumption on lactate. forma = (K, floor). K = inf -> first order."""
     K, piso = forma
     L = np.maximum(L, 0.0)
     if np.isinf(K):
@@ -93,7 +92,7 @@ def g(L, forma):
     return Lp / (K + Lp)
 
 
-# ---------------------------------------------------------------- modelo 2 con g(L)
+# ---------------------------------------------------------------- model 2 with g(L)
 def matriz(s, F, mu, sd, K):
     L, X = s["L"].to_numpy(), s["X"].to_numpy()
     dXp = np.maximum(np.diff(X), 0)
@@ -112,8 +111,9 @@ def ajustar(S, cultivos, et, mu, sd, forma):
 
 
 def elegir_forma(S, tr, et, mu, sd):
-    """(K, piso) con menor error de ajuste en ENTRENAMIENTO (nunca mira los cultivos de prueba).
-    El primer orden compite en la misma rejilla: si gana, se usa."""
+    """(K, floor) with the lowest TRAINING fitting error (never looks at the test cultures).
+    First order competes in the same grid: if it wins, it is used.
+    """
     candidatos = [LINEAL] + [(K, pz) for K in REJILLA_K for pz in REJILLA_PISO]
     errores = {f: ajustar(S, tr, et, mu, sd, f)[1] for f in candidatos}
     f = min(errores, key=errores.get)
@@ -156,7 +156,7 @@ def simular(s, F, p, a, mu, sd, K, i0=0):
 
 
 def mezcla_trayectorias(s, F, p, mu, sd, lam, K):
-    """Promedio de trayectorias con cambio brusco en cada dia tau, pesadas por P(tau)."""
+    """Average of trajectories with an abrupt change on each day tau, weighted by P(tau)."""
     d = s.index.to_numpy()
     Pc = np.concatenate([[0.0], F])
     P = np.diff(Pc)                      # P(tau = d_i)
@@ -175,7 +175,7 @@ def mezcla_trayectorias(s, F, p, mu, sd, lam, K):
     return total / max(P.sum() + p_nunca, 1e-9), tau_modal
 
 
-# ---------------------------------------------------------------- evaluacion
+# ---------------------------------------------------------------- evaluation
 def rmse(e):
     e = np.asarray(e, float)
     return float(np.sqrt(np.nanmean(e ** 2))) if np.isfinite(e).any() else np.nan
@@ -210,7 +210,7 @@ def correr(S, pp, pp_ciego, et, cols, etiqueta):
                     res[f"{nombre}_{fn}_post"] = rmse((sim - obs)[post]) if post.any() else np.nan
                     res[f"{nombre}_{fn}_shift"] = m1.dia_shift_sim(s, sim)
                     if fn == "techo" and post.any():
-                        # reinicio: desde el lactato observado el dia del shift
+                        # restart: from the lactate observed on the shift day
                         i_s = int(np.flatnonzero(s.index.to_numpy() == ds)[0])
                         a_ = alfa(s, F, p, mu, sd, lams[nombre], K)
                         sr = simular(s, F, p, a_, mu, sd, K, i0=i_s)
@@ -226,7 +226,7 @@ def correr(S, pp, pp_ciego, et, cols, etiqueta):
 
 
 def diagnostico_sin_modelo(S, et):
-    """Tasa especifica de consumo despues del shift contra el lactato relativo al pico."""
+    """Specific consumption rate after the shift against lactate relative to the peak."""
     filas = []
     for c, s in S.items():
         if not et.loc[c, "evento"]:
@@ -250,11 +250,11 @@ def main() -> None:
     et = pd.read_csv(TABLAS / "etiquetas_evento_tasa.csv", index_col="cult")
     S = m1.series(raw_l, et, m1.CORTE_VCD)
 
-    print("=== 0. Diagnostico sin modelo: consumo por celula despues del shift ===")
+    print("=== 0. Diagnosis without a model: per-cell consumption after the shift ===")
     t0, rho, n_rho, n_pares, n_cult = diagnostico_sin_modelo(S, et)
-    print(f"{n_pares} intervalos posteriores al shift en {n_cult} cultivos")
+    print(f"{n_pares} post-shift intervals in {n_cult} cultures")
     print(t0.round(4).to_string(index=False))
-    print(f"Spearman dentro de cultivo (q vs lactato), mediana de {n_rho} cultivos: {rho:.2f}")
+    print(f"Spearman within culture (q vs lactate), median of {n_rho} cultures: {rho:.2f}")
     t0.round(4).to_csv(TABLAS / "consumo_vs_lactato.csv", index=False)
 
     pp = est.persona_periodo(raw_l, et, adelanto=1)
@@ -267,7 +267,7 @@ def main() -> None:
     tc, _ = correr(S, pp, pp_ciego, et, dia, "control")
     t = t.join(tc.drop(columns="dia_shift"))
     t.to_csv(TABLAS / "modelo2_consumo_mezcla_por_cultivo.csv")
-    print("\nK elegida por fold (entrenamiento):", ks)
+    print("\nK chosen per fold (training):", ks)
 
     lab = t["dia_shift"]
     def exacto(col):
@@ -305,11 +305,11 @@ def main() -> None:
     ])
     tiempo.round(4).to_csv(TABLAS / "modelo2_consumo_mezcla_tiempo.csv", index=False)
     print("\n" + tiempo.round(3).to_string(index=False))
-    print(f"\nPrimer orden elegido en {sum(np.isinf(f[0]) for f in ks)} de {len(ks)} folds")
+    print(f"\nFirst order chosen in {sum(np.isinf(f[0]) for f in ks)} of {len(ks)} folds")
 
     formas = pd.DataFrame([{"fold": i + 1, "K": f[0], "piso": f[1]} for i, f in enumerate(ks)])
     formas.to_csv(TABLAS / "modelo2_consumo_formas.csv", index=False)
-    print("\nForma elegida por fold (entrenamiento):")
+    print("\nForm chosen per fold (training):")
     print(formas.to_string(index=False))
 
 

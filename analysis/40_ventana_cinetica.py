@@ -1,38 +1,37 @@
-"""
-40 - Que ventana usan de verdad las Tablas 6 y 7, y cuanto importa.
+"""40 - Which window Tables 6 and 7 really use, and how much it matters.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-La revision objeto que la ventana de la cinetica mira el futuro, porque
-terminaria cuando la VCD cae por debajo del 85% del maximo de la serie
-COMPLETA. El script 36 dio eso por cierto y lo comparo contra una version
-prospectiva. Pero m1.series (script 17) corta con s["X"].cummax(), que es el
-maximo visto HASTA ese dia. Aqui se comprueba en los datos:
+One may object that the kinetics window looks at the future, because it would end
+when VCD falls below 85% of the maximum of the FULL series. Script 36 took that
+for granted and compared it against a prospective version. But m1.series (script
+17) cuts with s["X"].cummax(), which is the maximum seen UP TO that day. Here it
+is checked in the data:
 
-A. En que dia termina la ventana de cada cultivo segun m1.series, segun el
-   maximo hasta hoy y segun el maximo de la serie completa.
-B. Las Tablas 6 y 7 con las dos ventanas, reajustando todo dentro de los mismos
-   pliegues. Las medias se dan sobre todos los cultivos de cada ventana y
-   sobre los que tienen valor en las dos, porque cambiar la ventana cambia
-   que cultivos tienen origenes de pronostico.
+A. On which day each culture's window ends according to m1.series, according to
+   the maximum up to that day and according to the maximum of the full series.
+B. Tables 6 and 7 with both windows, refitting everything inside the same folds.
+   Means are given over all cultures of each window and over those that have a
+   value in both, because changing the window changes which cultures have
+   forecast origins.
 
-C. La Tabla 6 con los origenes que un operador si tendria. Aunque el corte se
-   declara con el pasado, la Tabla 6 solo puntua un origen t si t+2 cae dentro
-   de la ventana, y eso se sabe despues. Aqui se puntuan todos los dias t >= 4
-   en que la ventana sigue abierta, aunque se cierre en t+1. Los modelos se
-   ajustan igual que antes; solo cambian los dias que se evaluan.
+C. Table 6 with the origins an operator would actually have. Although the cut is
+   declared with the past, Table 6 only scores an origin t if t+2 falls inside
+   the window, and that is known afterwards. Here all days t >= 4 on which the
+   window is still open are scored, even if it closes at t+1. The models are
+   fitted as before; only the evaluated days change.
 
-Analisis POST HOC de verificacion: no cambia el modelo ni la etiqueta.
+POST HOC verification analysis: it changes neither the model nor the label.
 
-SALIDA
+OUTPUT
    outputs/tablas/40_fin_de_ventana.csv
    outputs/tablas/40_tablas_por_ventana.csv
    outputs/tablas/40_origenes_en_linea.csv
 
-Requiere: el dataset en data/raw/ y los scripts 02, 03, 09, 10 y 11 corridos.
-Ejecutar:  python analysis/40_ventana_cinetica.py   (unos 2 min)
+Requires: the dataset in data/raw/ and scripts 02, 03, 09, 10 and 11 run.
+Run:  python analysis/40_ventana_cinetica.py   (about 2 min)
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import warnings
@@ -55,21 +54,21 @@ CORTE = m1.CORTE_VCD
 
 
 def fin_hasta_hoy(x):
-    """Primer dia por debajo del 85% del maximo visto hasta ese dia."""
+    """First day below 85% of the maximum seen up to that day."""
     b = x.index[x < CORTE * x.cummax()]
     return int(b.min()) if len(b) else int(x.index.max())
 
 
 def fin_serie_completa(x):
-    """Primer dia despues del pico por debajo del 85% del maximo de TODA la serie."""
+    """First day after the peak below 85% of the maximum of the WHOLE series."""
     b = x.index[(x < CORTE * x.max()) & (x.index > x.idxmax())]
     return int(b.min()) if len(b) else int(x.index.max())
 
 
 def pronostico(S_tr, S_ev, pp, pp_ciego, et, m3, dia):
-    """Pronostico a 2 dias de m2.correr, con series de ajuste y de evaluacion separadas.
+    """2-day forecast of m2.correr, with separate series for fitting and evaluation.
 
-    Con S_ev = S_tr tiene que dar la Tabla 6 publicada; main lo comprueba.
+    With S_ev = S_tr it must give the published Table 6; main checks it.
     """
     cult, filas, d = np.array(sorted(S_tr)), [], m2.D
     for tr_i, te_i in GroupKFold(n_splits=5).split(cult, groups=cult):
@@ -128,10 +127,10 @@ def main() -> None:
                         for c, s in completas.items()]).set_index("cult")
     fin.to_csv(TABLAS / "40_fin_de_ventana.csv")
     n = len(fin)
-    print(f"=== A. Donde termina la ventana ({n} cultivos) ===")
-    print(f"  publicada = maximo hasta hoy:      {(fin.fin_publicada == fin.fin_maximo_hasta_hoy).sum()} de {n}")
-    print(f"  publicada = maximo de la serie:    {(fin.fin_publicada == fin.fin_maximo_de_la_serie).sum()} de {n}")
-    print(f"  el dia final es una medicion:      {fin.dia_final_medido.sum()} de {n}")
+    print(f"=== A. Where the window ends ({n} cultures) ===")
+    print(f"  published = maximum up to that day: {(fin.fin_publicada == fin.fin_maximo_hasta_hoy).sum()} of {n}")
+    print(f"  published = maximum of the series:  {(fin.fin_publicada == fin.fin_maximo_de_la_serie).sum()} of {n}")
+    print(f"  the final day is a measurement:     {fin.dia_final_medido.sum()} of {n}")
     print(fin[fin.fin_publicada != fin.fin_maximo_de_la_serie].to_string())
 
     # ---------------------------------------------------------------- B
@@ -149,7 +148,7 @@ def main() -> None:
         detalle[v] = (m1.evaluar(S, et, m2.D)[0].join(m2.correr(S, pp, pp_ciego, et, m3, True, "M2"))
                       .join(m2.correr(S, pp, pp_ciego, et, dia, True, "solodia"))
                       .join(s24.referencias_simples(S)))
-    # (tabla, metodo, columna, columna de referencia)
+    # (table, method, column, reference column)
     comparaciones = [
         (6, "persistencia", "pron2_persistencia", "M2_pron2_base"),
         (6, "pendiente local", "pron2_pendiente_local", "M2_pron2_base"),
@@ -176,11 +175,11 @@ def main() -> None:
     res = pd.DataFrame(filas)
     res.round(5).to_csv(TABLAS / "40_tablas_por_ventana.csv", index=False)
     pd.set_option("display.width", 220)
-    print("\n=== B. Tablas 6 y 7 con cada ventana ===")
+    print("\n=== B. Tables 6 and 7 with each window ===")
     print(res.round(4).to_string(index=False))
 
     # ---------------------------------------------------------------- C
-    # hasta fin+1: el ultimo origen es fin-1, el ultimo dia con la ventana abierta
+    # up to fin+1: the last origin is fin-1, the last day with the window open
     en_linea = {c: s.loc[:fin.loc[c, "fin_publicada"] + 1] for c, s in completas.items()}
     filas = []
     for v, S_ev in (("t+2 dentro de la ventana (Tabla 6)", publicada), ("ventana abierta en t", en_linea)):
@@ -193,8 +192,8 @@ def main() -> None:
     linea = pd.DataFrame(filas)
     linea.round(5).to_csv(TABLAS / "40_origenes_en_linea.csv", index=False)
     m = linea[(linea.metodo == "M2") & (linea.contra == "incremento medio")].iloc[0]
-    assert abs(m["rmse"] - a["M2_pron2_M2"].mean()) < 1e-9, "el control no reproduce la Tabla 6"
-    print("\n=== C. Tabla 6 con todos los origenes en que la ventana sigue abierta ===")
+    assert abs(m["rmse"] - a["M2_pron2_M2"].mean()) < 1e-9, "the control does not reproduce Table 6"
+    print("\n=== C. Table 6 with all the origins on which the window is still open ===")
     print(linea.round(4).to_string(index=False))
 
 

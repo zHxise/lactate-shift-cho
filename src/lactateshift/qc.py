@@ -1,11 +1,11 @@
-"""Control de calidad de una serie de lactato.
+"""Quality control of a lactate series.
 
-Un solo punto muy bajo cerca del final de la serie (por ejemplo 3.2, 0.7,
-4.3) puede crear un shift falso, porque la media movil no lo compensa en el
-borde. Esta funcion solo senala esos puntos para revisarlos; el detector no
-se modifica.
+A single very low point near the end of the series (for example 3.2, 0.7,
+4.3) can create a false shift, because the moving average does not compensate
+for it at the edge. This function only flags those points for review; the
+detector is not modified.
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 from __future__ import annotations
@@ -24,16 +24,16 @@ def isolated_low_points(
     factor: float = 0.5,
     min_rel: float = 0.2,
 ) -> list[float]:
-    """Dias con una medicion sospechosamente baja.
+    """Days with a suspiciously low measurement.
 
-    Un punto se senala si cumple las tres condiciones:
+    A point is flagged if it meets all three conditions:
 
-    1. esta por debajo de sus dos vecinos medidos;
-    2. vale menos de ``factor`` veces el promedio de esos vecinos;
-    3. el promedio de los vecinos supera ``min_rel`` veces el maximo de la
-       serie (para ignorar el ruido cerca de cero).
+    1. it is below both of its measured neighbours;
+    2. it is worth less than ``factor`` times the mean of those neighbours;
+    3. the mean of the neighbours exceeds ``min_rel`` times the maximum of the
+       series (to ignore noise near zero).
 
-    Los NaN se ignoran: los vecinos son las mediciones anterior y siguiente.
+    NaNs are ignored: the neighbours are the previous and next measurements.
     """
     d = np.asarray(days, dtype=float)
     v = np.asarray(values, dtype=float)

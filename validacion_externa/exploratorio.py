@@ -1,18 +1,18 @@
-"""Analisis exploratorios de la validacion externa (NO confirmatorios).
+"""Exploratory analyses of the external validation (NOT confirmatory).
 
-Lo confirmatorio es solo lo que calcula comparar.py con las reglas de
-PROTOCOLO.md. Esto se escribio despues de ver el resultado y sirve para
-entenderlo, no para cambiarlo:
+Only what comparar.py computes with the PROTOCOLO.md rules is confirmatory. This
+was written after seeing the result and serves to understand it, not to change
+it:
 
-1. Cuanto cae el lactato en cada curva (crudo y suavizado), para ver por que
-   fallaron las que fallaron. Descriptivo; no se usa para ajustar el umbral.
-2. El resultado sin la curva yin2025/vvm_alto. Este analisis se anuncio en
-   DIGITALIZACION.md antes de correr el detector (commit cf33b53), porque su
-   respuesta es un intervalo de 8 dias y no un dia.
+1. How much lactate falls in each curve (raw and smoothed), to see why the ones
+   that failed did so. Descriptive; it is not used to tune the threshold.
+2. The result without the yin2025/vvm_alto curve. This analysis was announced in
+   DIGITALIZACION.md before running the detector (commit cf33b53), because its
+   answer is an 8-day interval and not a day.
 
     python validacion_externa/exploratorio.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from lactateshift.detect import regularize, smooth  # noqa: E402
 
 
 def caida_maxima(dias, valores):
-    """Mayor caida relativa desde un punto hasta el minimo posterior."""
+    """Largest relative drop from a point to the later minimum."""
     mejor = (0.0, np.nan, np.nan)
     for i, v in enumerate(valores):
         if v <= 0:
@@ -60,14 +60,14 @@ def main() -> None:
     t = pd.DataFrame(filas).merge(res[["articulo", "curva", "definicion", "acierto"]],
                                   on=["articulo", "curva"])
     t.to_csv(AQUI / "exploratorio.csv", index=False)
-    print("1. Caida maxima del lactato (el umbral del detector es 30% sobre la suavizada)\n")
+    print("1. Maximum lactate drop (the detector threshold is 30% on the smoothed series)\n")
     print(t.to_string(index=False))
 
     sin = res[~((res["articulo"] == "yin2025") & (res["curva"] == "vvm_alto"))]
     k, n = int(sin["acierto"].sum()), len(sin)
     lo, hi = clopper_pearson(k, n)
-    print(f"\n2. Sin yin2025/vvm_alto: {k}/{n} = {k / n:.0%}  IC95% [{lo:.0%}, {hi:.0%}]")
-    print("   (anunciado antes de detectar; aun asi, no cambia el veredicto confirmatorio)")
+    print(f"\n2. Without yin2025/vvm_alto: {k}/{n} = {k / n:.0%}  95% CI [{lo:.0%}, {hi:.0%}]")
+    print("   (announced before detecting; even so, it does not change the confirmatory verdict)")
 
 
 if __name__ == "__main__":

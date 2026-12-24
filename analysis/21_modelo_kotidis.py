@@ -1,50 +1,48 @@
-"""
-21 - Disparador interno: la forma cinetica del grupo de Kontoravdi (Kotidis 2019).
+"""21 - Internal trigger: the kinetic form of Dr. Kontoravdi's group (Kotidis 2019).
 
-En Kotidis et al. (2019, Biotechnol Bioeng 116:1612, ec. 11), usada tambien
-por Yu, del Rio Chanona y Kontoravdi (2026), la tasa especifica de lactato es
+In Kotidis et al. (2019, Biotechnol Bioeng 116:1612, eq. 11), also used by Yu,
+del Rio Chanona and Kontoravdi (2026), the specific lactate rate is
 
     q_Lac = (mu/Y_X,Lac - Y_Lac/Glc*q_Glc) * (Lacmax1 - L)/Lacmax1
             + m_lac * (Lacmax2 - L)/Lacmax2
 
-No hay interruptor externo: el propio lactato frena la produccion ligada al
-crecimiento y, por encima de Lacmax2, el segundo termino se vuelve consumo.
+There is no external switch: lactate itself brakes growth-linked production and,
+above Lacmax2, the second term turns into consumption.
 
-Traducido a nuestro balance (sin glucosa consumida: la glucosa esta
-controlada y no hay datos de alimentacion; si el consumo de glucosa por
-celula fuera constante, ese termino ya cabe en beta*I - k*L*I):
+Translated to our balance (without consumed glucose: glucose is controlled and
+there are no feeding data; if per-cell glucose consumption were constant, that
+term already fits in beta*I - k*L*I):
 
     dL = alfa*dX+ + a_p*dX+*pH' + a_c*dX+*pCO2' + beta*I - k*L*I  - c*dX+*L
 
-m*(1 - L/L2)*I = m*I - (m/L2)*L*I es beta*I - k*L*I del modelo 1, asi que lo
-nuevo es solo c: cuanto frena el lactato la produccion ligada al crecimiento.
-(Detalle: con desplazamiento desconocido de la normalizacion, beta podria ser
-negativo; aqui se mantiene beta >= 0 como en el modelo 1. La inhibicion se
-aplica a alfa*dX+ y no a los terminos de pH y pCO2.)
+m*(1 - L/L2)*I = m*I - (m/L2)*L*I is beta*I - k*L*I of model 1, so the only new
+thing is c: how much lactate brakes growth-linked production.
+(Detail: with an unknown offset of the normalization, beta could be negative;
+here beta >= 0 is kept as in model 1. The inhibition applies to alfa*dX+ and not
+to the pH and pCO2 terms.)
 
-CORRECCION (auditoria). La primera version ajustaba una sola
-alfa para todos los cultivos y obtenia c = 0 (o negativo sin restriccion):
-"el lactato no frena la produccion". Era un artefacto ENTRE cultivos: los
-cultivos que producen mas lactato por celula tambien acumulan mas, y una
-regresion agrupada lo lee como "la produccion sube con el lactato" (efecto
-tipo Simpson). Con alfa propia por cultivo (efectos fijos, m1.ajustar_ef),
-c se estima con la variacion DENTRO de cada cultivo. Este script reporta las
-dos versiones para que se vea el cambio.
+CORRECTION (later review). The first version fitted a single alfa for all
+cultures and obtained c = 0 (or negative without the constraint): "lactate does
+not brake production". It was a BETWEEN-culture artefact: cultures that produce
+more lactate per cell also accumulate more, and a pooled regression reads it as
+"production rises with lactate" (a Simpson-type effect). With alfa per culture
+(fixed effects, m1.ajustar_ef), c is estimated with the variation WITHIN each
+culture. This script reports both versions so that the change can be seen.
 
-IMPORTANTE: este resultado es POST HOC (el estimador y las variantes se
-eligieron despues de ver datos, durante una auditoria). Sus intervalos son
-optimistas y debe tratarse como hipotesis para confirmar con otros datos.
+IMPORTANT: this result is POST HOC (the estimator and the variants were chosen
+after seeing data, during a review). Its intervals are optimistic and it must be
+treated as a hypothesis to confirm with other data.
 
-Controles de que la inhibicion no es solo "tiempo": se repite con el dia del
-cultivo y con la IVCD acumulada en lugar del lactato.
+Controls that the inhibition is not just "time": it is repeated with culture day
+and with cumulative IVCD in place of lactate.
 
-Modelos comparados (todos con alfa por cultivo, mismas particiones):
-  M1 (script 17), M2 (script 18), tipo Kotidis sin interruptor, variantes de
-  control, y M2 + inhibicion (exploratorio).
+Compared models (all with alfa per culture, same splits):
+  M1 (script 17), M2 (script 18), Kotidis type without switch, control variants,
+  and M2 + inhibition (exploratory).
 
-Ejecutar:  python analysis/21_modelo_kotidis.py
+Run:  python analysis/21_modelo_kotidis.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import warnings
@@ -66,18 +64,18 @@ m2 = import_module("18_modelo2_dos_estados")
 
 
 def inhibidor(s, tipo, L):
-    """Variable que frena la produccion: lactato (estado), dia o IVCD acumulada (controles)."""
+    """Variable that brakes production: lactate (state), day or cumulative IVCD (controls)."""
     if tipo == "lactato":
         return L
     d = s.index.to_numpy().astype(float)
     if tipo == "dia":
         return d / 10.0
     X = s["X"].to_numpy()
-    return np.concatenate([[0.0], np.cumsum((X[:-1] + X[1:]) / 2)])  # IVCD acumulada
+    return np.concatenate([[0.0], np.cumsum((X[:-1] + X[1:]) / 2)])  # cumulative IVCD
 
 
 def matriz(s, mu, sd, tipo="lactato", F=None):
-    """Columnas: alfa, beta, k, a_p, a_c, c. Con F (modelo 2 + inhibicion) se aplican los dos estados."""
+    """Columns: alfa, beta, k, a_p, a_c, c. With F (model 2 + inhibition) the two states are applied."""
     L, X = s["L"].to_numpy(), s["X"].to_numpy()
     dXp = np.maximum(np.diff(X), 0)
     ivcd = (X[:-1] + X[1:]) / 2
@@ -93,7 +91,7 @@ def matriz(s, mu, sd, tipo="lactato", F=None):
     return A, np.diff(L)
 
 
-LO = [0, 0, -np.inf, -np.inf, 0]  # beta, k, a_p, a_c, c (alfa por cultivo va aparte)
+LO = [0, 0, -np.inf, -np.inf, 0]  # beta, k, a_p, a_c, c (alfa per culture goes separately)
 
 
 def ajustar(S, cultivos, mu, sd, tipo, et=None, con_F=False):
@@ -125,7 +123,7 @@ def alfa(s, p, mu, sd, lam, tipo, F=None, hasta=4):
 
 
 def simular(s, p, a, mu, sd, tipo, F=None, i0=0, n=None):
-    """El lactato SIMULADO (no el observado) alimenta la inhibicion y el consumo."""
+    """The SIMULATED lactate (not the observed one) feeds the inhibition and the consumption."""
     A, _ = matriz(s, mu, sd, tipo, F)
     L, X = s["L"].to_numpy(), s["X"].to_numpy()
     dos_estados = F is not None
@@ -156,7 +154,7 @@ def main() -> None:
     S = m1.series(raw_l, et, m1.CORTE_VCD)
     cult = np.array(sorted(S))
 
-    # ------------------------------------------------ 0. diagnosticos (todos los cultivos)
+    # ------------------------------------------------ 0. diagnostics (all cultures)
     todo = pd.concat([S[c] for c in cult])
     mu0 = (todo["ph_prev"].mean(), todo["pco2_prev"].mean())
     sd0 = (todo["ph_prev"].std(), todo["pco2_prev"].std())
@@ -165,7 +163,7 @@ def main() -> None:
     ok = np.isfinite(A).all(axis=1) & np.isfinite(y)
     c_entre = lsq_linear(A[ok], y[ok], bounds=([0, 0, 0, -np.inf, -np.inf, -np.inf], [np.inf] * 6)).x[5]
     c_dentro = m1.ajustar_ef(bl, [0, 0, -np.inf, -np.inf, -np.inf])[0][5]
-    # sin modelo: lactato producido por unidad de crecimiento antes del shift contra el lactato
+    # without a model: lactate produced per unit of growth before the shift against lactate
     rho = []
     for c in cult:
         if not et.loc[c, "evento"]:
@@ -181,12 +179,12 @@ def main() -> None:
                           "rho_mediana_sin_modelo": np.nanmedian(rho), "frac_rho_negativo": np.mean(rho < 0),
                           "cultivos_rho": len(rho)}])
     diag.round(4).to_csv(TABLAS / "modelo_kotidis_diagnostico.csv", index=False)
-    print("c con una alfa comun (entre cultivos):", round(c_entre, 3))
-    print("c con alfa por cultivo (dentro de cultivos):", round(c_dentro, 3))
-    print(f"sin modelo: produccion por crecimiento vs lactato antes del shift, Spearman mediana "
-          f"{np.nanmedian(rho):.2f}, negativa en {np.mean(rho < 0):.0%} de {len(rho)} cultivos")
+    print("c with a common alfa (between cultures):", round(c_entre, 3))
+    print("c with alfa per culture (within cultures):", round(c_dentro, 3))
+    print(f"without a model: growth-linked production vs lactate before the shift, median Spearman "
+          f"{np.nanmedian(rho):.2f}, negative in {np.mean(rho < 0):.0%} of {len(rho)} cultures")
 
-    # ------------------------------------------------ 1. validacion cruzada
+    # ------------------------------------------------ 1. cross-validation
     pp = est.persona_periodo(raw_l, et, adelanto=1)
     ciego = et.copy(); ciego["evento"] = False; ciego["tiempo"] = ciego["ultimo_dia"]
     pp_ciego = est.persona_periodo(raw_l, ciego, adelanto=1)
@@ -227,7 +225,7 @@ def main() -> None:
              "M2_rmse_pred", "M2_rmse2_pred", "M2_rmse2_congelado", "M2_shift_pred"]].join(k)
     t.to_csv(TABLAS / "modelo_kotidis_por_cultivo.csv")
     pd.DataFrame(cs).round(4).to_csv(TABLAS / "modelo_kotidis_c_por_fold.csv", index=False)
-    print("\nc por fold (entrenamiento):")
+    print("\nc per fold (training):")
     print(pd.DataFrame(cs).round(3).to_string(index=False))
 
     lab = t["dia_shift_etiqueta"]

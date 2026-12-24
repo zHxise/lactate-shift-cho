@@ -1,56 +1,52 @@
-"""
-17 - Estructura 1: cinetica de lactato acoplada al crecimiento, SIN interruptor.
+"""17 - Structure 1: growth-coupled lactate kinetics, WITHOUT switch.
 
-Es la hipotesis nula de la propuesta de modelos:
-si un modelo donde el shift "sale solo" (la produccion baja cuando el
-crecimiento se frena y el consumo existe siempre) explica los datos, no hace
-falta un interruptor regulado. Cualquier modelo con interruptor (estructura 2)
-tiene que ganarle a este.
+It is the null hypothesis of the model proposal: if a model in which the shift
+"comes out on its own" (production falls when growth slows and consumption
+always exists) explains the data, a regulated switch is not needed. Any model
+with a switch (structure 2) has to beat this one.
 
-BALANCE DIARIO (unidades normalizadas)
+DAILY BALANCE (normalized units)
 
-    dL + d*L = alfa*dX+ + beta*I - k*L*I + (efectos de pH y pCO2 sobre alfa)
+    dL + d*L = alfa*dX+ + beta*I - k*L*I + (effects of pH and pCO2 on alfa)
 
-    dX+  crecimiento del dia (solo la parte positiva: max(dX, 0))
-    I    densidad celular integrada del dia (trapecio)
-    d    dilucion por alimentacion: desconocida -> se prueba 0, 1, 2 y 3% por dia
-    alfa produccion ligada al crecimiento (>= 0)
-    beta produccion por celula no ligada al crecimiento (>= 0; obligarla a ser
-         positiva evita que "esconda" la dilucion, como paso en el script 14)
-    k    consumo por celula proporcional al lactato (>= 0), SIEMPRE activo
-    pH y pCO2 del dia anterior modulan la produccion de forma aditiva: alfa*dX+ + a_p*dX+*pH' + a_c*dX+*pCO2',
-         con pH' y pCO2' estandarizados con los cultivos de entrenamiento.
-         Linealizado asi el modelo sigue siendo lineal en los parametros.
+    dX+  growth of the day (positive part only: max(dX, 0))
+    I    integrated cell density of the day (trapezoid)
+    d    feed dilution: unknown -> 0, 1, 2 and 3% per day are tried
+    alfa growth-linked production (>= 0)
+    beta per-cell production not linked to growth (>= 0; forcing it to be
+         positive stops it "hiding" the dilution, as happened in script 14)
+    k    per-cell consumption proportional to lactate (>= 0), ALWAYS active
+    pH and pCO2 of the previous day modulate production additively:
+         alfa*dX+ + a_p*dX+*pH' + a_c*dX+*pCO2', with pH' and pCO2' standardized
+         with the training cultures. Linearized this way the model stays linear
+         in the parameters.
 
-El shift no es un parametro: se define en la SIMULACION igual que en los
-datos (primer dia en que la produccion neta simulada es negativa 2 dias
-seguidos).
+The shift is not a parameter: it is defined in the SIMULATION as in the data
+(first day on which simulated net production is negative 2 days in a row).
 
-VENTANA: solo la fase antes del declive. El script 16 mostro que mas de la
-mitad de los cultivos vuelve a producir lactato tarde, cuando la VCD ya
-baja; ese es otro fenomeno. La ventana termina el primer dia en que la VCD
-cae por debajo del 85% de su maximo hasta ese dia (regla basada solo en VCD,
-para no recortar usando el propio lactato). Sensibilidad: 75% y cultivo
-completo.
+WINDOW: only the phase before decline. Script 16 showed that more than half of
+the cultures produce lactate again late, when VCD is already falling; that is
+another phenomenon. The window ends on the first day VCD falls below 85% of its
+maximum up to that day (rule based on VCD only, so as not to trim using lactate
+itself). Sensitivity: 75% and full culture.
 
-DIFERENCIAS ENTRE CULTIVOS (parcial): cada cultivo tiene su propia alfa,
-"encogida" hacia la alfa global (efectos aleatorios aproximados por
-bayes empirico). Para un cultivo NUEVO se estima su alfa solo con los
-dias 1-4 (lo que se sabria al cerrar el dia 4): modo "condicionado".
-Modo "poblacion": usa la alfa global.
+DIFFERENCES BETWEEN CULTURES (partial): each culture has its own alfa, "shrunk"
+towards the global alfa (approximate random effects by empirical Bayes). For a
+NEW culture its alfa is estimated with days 1-4 only (what would be known at the
+close of day 4): "conditioned" mode. "Population" mode: uses the global alfa.
 
-EVALUACION (validacion por cultivo, 5 folds)
-- Simulacion del perfil completo dentro de la ventana, desde el lactato del
-  dia 1 y con la VCD medida (modo explicativo: no pronostica la biomasa).
-- Pronostico a 2 dias: desde el lactato observado en t, simular t+2.
-- Dia del shift simulado vs etiqueta (+-1 dia).
-Baselines: perfil promedio por dia; a 2 dias, lactato de hoy + incremento
-promedio de esos dias en los cultivos de entrenamiento.
-Diferencias con IC por bootstrap de cultivos (pareado).
+EVALUATION (validation by culture, 5 folds)
+- Simulation of the full profile within the window, from the day-1 lactate and
+  with the measured VCD (explanatory mode: it does not forecast biomass).
+- 2-day forecast: from the lactate observed at t, simulate t+2.
+- Simulated shift day vs label (±1 day).
+Baselines: average profile by day; at 2 days, today's lactate + average
+increment of those days in the training cultures.
+Differences with CI by bootstrap of cultures (paired).
 
-Ejecutar:  python analysis/17_modelo1_crecimiento.py
+Run:  python analysis/17_modelo1_crecimiento.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -77,7 +73,7 @@ NOMBRES = ["alfa", "beta", "k", "a_p", "a_c"]
 
 
 def series(raw_l, et, corte):
-    """Por cultivo: rejilla diaria con L, X, pH y pCO2 (rezagados 1 dia) y fin de ventana."""
+    """Per culture: daily grid with L, X, pH and pCO2 (lagged 1 day) and end of window."""
     out = {}
     for cult, g in raw_l.sort_values("day").groupby("cult"):
         if cult not in et.index or et.loc[cult, "excluir"]:
@@ -88,7 +84,7 @@ def series(raw_l, et, corte):
         d, L = regularize(gg["day"].to_numpy(), gg["[Lactate]"].to_numpy())
         _, X = regularize(gg["day"].to_numpy(), gg["VCD"].to_numpy())
         s = pd.DataFrame({"L": L, "X": X}, index=d.astype(int))
-        gas = g.set_index("day")[["pH", "pCO2"]].reindex(s.index).ffill().bfill()  # bfill solo cubre el dia 1
+        gas = g.set_index("day")[["pH", "pCO2"]].reindex(s.index).ffill().bfill()  # bfill only covers day 1
         s["ph_prev"] = gas["pH"].shift(1).fillna(gas["pH"])
         s["pco2_prev"] = gas["pCO2"].shift(1).fillna(gas["pCO2"])
         if corte is None:
@@ -101,7 +97,7 @@ def series(raw_l, et, corte):
 
 
 def matriz(s, d, mu, sd):
-    """Columnas de la regresion para cada intervalo t -> t+1."""
+    """Columns of the regression for each interval t -> t+1."""
     L, X = s["L"].to_numpy(), s["X"].to_numpy()
     dX = np.diff(X)
     dXp = np.maximum(dX, 0)
@@ -115,20 +111,20 @@ def matriz(s, d, mu, sd):
 
 
 def ajustar_ef(bloques, lo_comp):
-    """Ajuste con alfa PROPIA de cada cultivo de entrenamiento (efectos fijos).
+    """Fit with each training culture's OWN alfa (fixed effects).
 
-    bloques: lista de (A, y), una por cultivo, con la columna 0 = termino de alfa.
-    lo_comp: limites inferiores de los parametros compartidos (columnas 1..).
-    Devuelve p (p[0] = alfa media de los cultivos, usada como valor al que se
-    encoge la alfa de un cultivo nuevo; p[1:] = parametros compartidos) y el
-    error cuadratico medio del ajuste.
+    bloques: list of (A, y), one per culture, with column 0 = the alfa term.
+    lo_comp: lower bounds of the shared parameters (columns 1..).
+    Returns p (p[0] = mean alfa of the cultures, used as the value towards which a
+    new culture's alfa is shrunk; p[1:] = shared parameters) and the mean squared
+    error of the fit.
 
-    Por que: con una sola alfa para todos, los parametros compartidos absorben
-    las diferencias ENTRE cultivos (el que produce mas lactato por celula
-    tambien acumula mas). La auditoria mostro que eso invierte el
-    signo de la inhibicion por lactato (efecto tipo Simpson) y deja a todos los
-    modelos en desventaja. Con alfa por cultivo, los parametros compartidos se
-    estiman con la variacion DENTRO de cada cultivo.
+    Why: with a single alfa for all, the shared parameters absorb the differences
+    BETWEEN cultures (the one producing more lactate per cell also accumulates
+    more). A later review showed that this flips the sign of lactate inhibition (a
+    Simpson-type effect) and puts all models at a disadvantage. With alfa per
+    culture, the shared parameters are estimated with the variation WITHIN each
+    culture.
     """
     bl = []
     for A, y in bloques:
@@ -145,7 +141,7 @@ def ajustar_ef(bloques, lo_comp):
     X, Y = np.vstack(filas), np.concatenate(ys)
     r = lsq_linear(X, Y, bounds=([0] * n + list(lo_comp), [np.inf] * (n + m)))
     alfas = r.x[:n]
-    con_senal = [np.any(A[:, 0] > 0) for A, _ in bl]  # cultivos sin crecimiento no informan alfa
+    con_senal = [np.any(A[:, 0] > 0) for A, _ in bl]  # cultures without growth do not inform alfa
     p = np.concatenate([[np.mean(alfas[con_senal])], r.x[n:]])
     return p, float(np.mean((X @ r.x - Y) ** 2))
 
@@ -157,12 +153,12 @@ def ajustar(S, cultivos, d, mu, sd):
 
 
 def lambda_pooling(S, cultivos, p, d, mu, sd):
-    """Bayes empirico para la alfa de cada cultivo: lambda = sigma^2 / tau^2."""
+    """Empirical Bayes for each culture's alfa: lambda = sigma^2 / tau^2."""
     est, se2, res = [], [], []
     for c in cultivos:
         A, y = matriz(S[c], d, mu, sd)
         base = A[:, 1:] @ p[1:]
-        x = A[:, 0] * (1 + 0)  # columna de alfa (sin modulacion para la estimacion simple)
+        x = A[:, 0] * (1 + 0)  # alfa column (without modulation for the simple estimate)
         num = x @ (y - base)
         den = x @ x
         if den > 1e-10:
@@ -177,16 +173,16 @@ def lambda_pooling(S, cultivos, p, d, mu, sd):
 
 
 def alfa_condicionada(s, p, d, mu, sd, lam, hasta_dia=4):
-    """Alfa del cultivo estimada solo con los dias 1..hasta_dia, encogida hacia la global."""
+    """Culture's alfa estimated with days 1..hasta_dia only, shrunk towards the global one."""
     A, y = matriz(s.loc[:hasta_dia], d, mu, sd)
     if len(y) == 0:
         return p[0]
-    # Correccion de la auditoria: el simulador usa
+    # Correction from the review: the simulator uses
     #   alfa*dX+ + a_p*dX+*pH' + a_c*dX+*pCO2'
-    # (la modulacion es aditiva y NO se multiplica por alfa). La version
-    # anterior estimaba alfa como si multiplicara tambien la modulacion, asi
-    # que contaba esos terminos dos veces y el modelo 1 quedaba en desventaja.
-    # Ahora la estimacion usa exactamente la ecuacion que se simula.
+    # (the modulation is additive and is NOT multiplied by alfa). The earlier version
+    # estimated alfa as if it also multiplied the modulation, so it counted those
+    # terms twice and model 1 was at a disadvantage. The estimate now uses exactly the
+    # equation that is simulated.
     x = A[:, 0]
     base = A[:, 1] * p[1] + A[:, 2] * p[2] + A[:, 3] * p[3] + A[:, 4] * p[4]
     a = (x @ (y - base) + lam * p[0]) / (x @ x + lam)
@@ -194,7 +190,7 @@ def alfa_condicionada(s, p, d, mu, sd, lam, hasta_dia=4):
 
 
 def simular(s, p, alfa, d, mu, sd, desde=None):
-    """Simula L dentro de la ventana con la VCD medida. desde=(t0, L0) para pronosticos cortos."""
+    """Simulate L within the window with the measured VCD. desde=(t0, L0) for short forecasts."""
     A, _ = matriz(s, d, mu, sd)
     L = s["L"].to_numpy().copy()
     sim = np.full(len(L), np.nan)
@@ -209,7 +205,7 @@ def simular(s, p, alfa, d, mu, sd, desde=None):
 
 
 def dia_shift_sim(s, sim):
-    """Primer dia con produccion neta simulada negativa 2 intervalos seguidos."""
+    """First day with simulated net production negative for 2 consecutive intervals."""
     dL = np.diff(sim)
     for t in range(len(dL) - 1):
         if dL[t] < 0 and dL[t + 1] < 0 and np.any(dL[:t] > 0):
@@ -237,7 +233,7 @@ def evaluar(S, et, d):
             sim_pob = simular(s, p, p[0], d, mu, sd)
             sim_con = simular(s, p, a_c, d, mu, sd)
             base = prom.reindex(s.index).to_numpy()
-            # pronostico a 2 dias desde cada t observado
+            # 2-day forecast from each observed t
             e2_mod, e2_base = [], []
             for i in range(len(obs) - 2):
                 sm = simular(s.iloc[i:i + 3], p, a_c, d, mu, sd)
@@ -273,7 +269,7 @@ def main() -> None:
         S = series(raw_l, et, corte)
         for d in DILUCIONES:
             if corte != CORTE_VCD and d not in (0.0, 0.02):
-                continue  # sensibilidad de ventana solo en dos diluciones
+                continue  # window sensitivity at two dilutions only
             ev, p = evaluar(S, et, d)
             dif_sim, ic_sim = ic_pareado(ev["rmse_condicionado"], ev["rmse_perfil_promedio"])
             dif_2, ic_2 = ic_pareado(ev["rmse2_modelo"], ev["rmse2_baseline"])
@@ -290,16 +286,16 @@ def main() -> None:
                     "shift_en_ventana": len(both), "shift_simulado_pm1": acierto,
                     **{f"param_{n}": v for n, v in zip(NOMBRES, p)}}
             resumen.append(fila)
-            print(f"[{fila['ventana']}, d={d:.2f}] RMSE perfil: modelo cond. {fila['rmse_condicionado']:.4f} "
-                  f"(poblacion {fila['rmse_poblacion']:.4f}) vs promedio {fila['rmse_perfil_promedio']:.4f} "
+            print(f"[{fila['ventana']}, d={d:.2f}] profile RMSE: model cond. {fila['rmse_condicionado']:.4f} "
+                  f"(population {fila['rmse_poblacion']:.4f}) vs average {fila['rmse_perfil_promedio']:.4f} "
                   f"| dif {dif_sim:+.4f} [{ic_sim[0]:+.4f}, {ic_sim[1]:+.4f}]")
-            print(f"      a 2 dias: modelo {fila['rmse2_modelo']:.4f} vs baseline {fila['rmse2_baseline']:.4f} "
-                  f"| dif {dif_2:+.4f} [{ic_2[0]:+.4f}, {ic_2[1]:+.4f}] | shift simulado a +-1 dia: "
-                  f"{acierto:.0%} de {len(both)} | params {np.round(p, 3)}")
+            print(f"      at 2 days: model {fila['rmse2_modelo']:.4f} vs baseline {fila['rmse2_baseline']:.4f} "
+                  f"| dif {dif_2:+.4f} [{ic_2[0]:+.4f}, {ic_2[1]:+.4f}] | simulated shift within ±1 day: "
+                  f"{acierto:.0%} of {len(both)} | params {np.round(p, 3)}")
             if corte == CORTE_VCD and d == 0.0:
                 ev.to_csv(TABLAS / "modelo1_por_cultivo.csv")
     pd.DataFrame(resumen).round(4).to_csv(TABLAS / "modelo1_resumen.csv", index=False)
-    print("\nNegativo = el modelo erra menos que el baseline. Parametros = promedio de los 5 folds "
+    print("\nNegative = the model errs less than the baseline. Parameters = mean of the 5 folds "
           "(alfa, beta, k, a_p, a_c).")
 
 

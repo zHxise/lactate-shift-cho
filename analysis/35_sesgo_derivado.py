@@ -1,82 +1,80 @@
-"""
-35 - De donde sale el sesgo de estratificacion, y de que depende.
+"""35 - Where the stratification bias comes from, and what it depends on.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-Un revisor de la ronda 8 puso la objecion mas util que ha recibido este trabajo:
+The most useful objection this work admits is the following:
 
-  "El sesgo de estratificacion de 0.322 es, en el caso del rival de solo
-   calendario, un artefacto DETERMINISTA y no un resultado empirico. Dentro de
-   un dia el calendario predice lo mismo para todos, asi que la unica fuente de
-   varianza intra-dia es la perturbacion de dejar fuera: el cultivo que gira
-   pierde su propio evento de la frecuencia de ese dia y su riesgo baja. El
-   0.178 no mide una propiedad de estos datos; es funcion de los eventos por
-   dia, del numero de pliegues y de la regla de desempate, y se puede escribir
-   en forma cerrada. Presentarlo como el primero de los hallazgos que
-   generalizan es al reves: lo que generaliza es la formula, no el numero, y el
-   articulo no la da."
+  "The stratification bias of the calendar-only rival is, in the calendar-only
+   case, a DETERMINISTIC artefact and not an empirical result. Within a day the
+   calendar predicts the same for everyone, so the only source of within-day
+   variance is the leave-out perturbation: the culture that shifts loses its own
+   event from the frequency of that day and its risk goes down. The 0.178 does
+   not measure a property of these data; it is a function of the events per day,
+   the number of folds and the tie rule, and it can be written in closed form.
+   Presenting it as the first of the findings that generalize is backwards: what
+   generalizes is the formula, not the number, and the article does not give it."
 
-Tiene razon, y este script da la formula y la comprueba.
+The objection is right, and this script gives the formula and checks it.
 
-LA DERIVACION
+THE DERIVATION
 
-Sea un dia con n cultivos en riesgo y e eventos. El rival de solo calendario
-estima el riesgo de ese dia como la frecuencia de eventos del dia en los datos
-de ENTRENAMIENTO. Para el cultivo i evaluado fuera de fold, su pliegue entreno
-sin el, asi que la frecuencia que le toca es
+Take a day with n cultures at risk and e events. The calendar-only rival
+estimates the risk of that day as the event frequency of the day in the TRAINING
+data. For culture i evaluated out of fold, its fold trained without it, so the
+frequency it gets is
 
-    p_i = (e - y_i) / (n - 1)      si el cultivo i estaba en el pliegue de prueba
-                                   y su dia aporto n-1 cultivos al entrenamiento
+    p_i = (e - y_i) / (n - 1)      if culture i was in the test fold and its day
+                                   contributed n-1 cultures to training
 
-con y_i = 1 si el cultivo i giro ese dia. Entonces p_i toma exactamente dos
-valores: el de los que giran, mas BAJO, y el de los que no, mas ALTO. El
-ordenamiento dentro del dia queda invertido por construccion y el AUC
-intra-dia vale 0 en el limite de pliegues de tamano 1 (dejar uno fuera). Con
-K pliegues, el cultivo evaluado comparte pliegue de prueba con otros m-1
-cultivos del mismo dia, de modo que la frecuencia de entrenamiento es
+with y_i = 1 if culture i shifted that day. So p_i takes exactly two values: that
+of those that shift, LOWER, and that of those that do not, HIGHER. The ranking
+within the day is inverted by construction and the within-day AUC is 0 in the
+limit of folds of size 1 (leave one out). With K folds, the evaluated culture
+shares a test fold with other m-1 cultures of the same day, so the training
+frequency is
 
     p_i = (e - s) / (n - m)
 
-donde s es el numero de eventos de ese dia que cayeron en el mismo pliegue de
-prueba. Dos cultivos del mismo dia reciben distinto p solo si estan en pliegues
-distintos y esos pliegues se llevaron distinto numero de eventos. Por eso:
+where s is the number of events of that day that fell in the same test fold. Two
+cultures of the same day get a different p only if they are in different folds
+and those folds took a different number of events. Therefore:
 
-  - el AUC intra-dia fuera de fold queda por DEBAJO de 0.5, y tanto mas abajo
-    cuanto mas fina sea la particion (K grande = pliegues chicos = la
-    perturbacion de dejar fuera el propio evento pesa mas);
-  - no depende de ninguna covariable, porque no hay ninguna en el rival;
-  - los empates (cultivos del mismo pliegue) cuentan como 0.5 y son los que
-    impiden que el AUC baje hasta 0 con K finito.
+  - the out-of-fold within-day AUC stays BELOW 0.5, and the lower the finer the
+    partition (large K = small folds = the perturbation of leaving out one's own
+    event weighs more);
+  - it does not depend on any covariate, because the rival has none;
+  - ties (cultures of the same fold) count as 0.5 and are what keeps the AUC from
+    going down to 0 with finite K.
 
-El sesgo de estratificacion es, por definicion, 0.5 menos ese valor.
+The stratification bias is, by definition, 0.5 minus that value.
 
-QUE HACE EL SCRIPT
+WHAT THE SCRIPT DOES
 
-Parte A: simulacion. Reproduce el rival de solo calendario sobre datos SIN
-ninguna senal (la etiqueta se permuta dentro de cada dia, asi que por
-construccion no hay nada que aprender) y mide el AUC intra-dia fuera de fold
-variando (1) el numero de pliegues, (2) el numero de eventos por dia y (3) el
-numero de cultivos en riesgo. Si la explicacion de arriba es correcta, la
-simulacion tiene que dar el mismo valor que el dato real sin usar el dato real.
+Part A: simulation. It reproduces the calendar-only rival on data WITHOUT any
+signal (the label is permuted within each day, so by construction there is
+nothing to learn) and measures the out-of-fold within-day AUC varying (1) the
+number of folds, (2) the number of events per day and (3) the number of cultures
+at risk. If the explanation above is correct, the simulation must give the same
+value as the real data without using the real data.
 
-Parte B: prediccion puntual. Con la tabla de eventos por dia de ESTE conjunto y
-el esquema de pliegues de ESTE protocolo, la formula predice el 0.178 observado
-sin tocar ninguna medicion.
+Part B: point prediction. With the table of events per day of THIS set and the
+fold scheme of THIS protocol, the formula predicts the observed 0.178 without
+touching any measurement.
 
-CONSECUENCIA PARA EL ARTICULO
+CONSEQUENCE FOR THE ARTICLE
 
-Lo que generaliza no es 0.322: es que el sesgo crece con la finura de la
-particion y decrece con los eventos por dia, y que cualquier estudio puede
-calcularlo para su propio diseno antes de ver sus datos. El numero 0.322 es el
-valor que toma en ESTE diseno.
+What generalizes is not 0.322: it is that the bias grows with the fineness of the
+partition and decreases with events per day, and that any study can compute it
+for its own design before seeing its data. The number 0.322 is the value it takes
+in THIS design.
 
-SALIDA
+OUTPUT
    outputs/tablas/35_sesgo_simulado.csv
    outputs/tablas/35_sesgo_prediccion.csv
 
-Ejecutar:  python analysis/35_sesgo_derivado.py
+Run:  python analysis/35_sesgo_derivado.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -103,11 +101,11 @@ DIA_MINIMO = 4
 
 
 def riesgo_de_calendario_fuera_de_fold(dias, y, cult, k_pliegues, n_rep=5, semilla=SEED):
-    """El rival de solo calendario, estimado fuera de fold, SIN ajustar nada.
+    """The calendar-only rival, estimated out of fold, fitting NOTHING.
 
-    No hace falta una regresion: el modelo de solo dia, ajustado por maxima
-    verosimilitud, predice para cada dia la frecuencia de eventos de ese dia en
-    el entrenamiento. Calcularla directamente deja ver de donde sale el sesgo.
+    No regression is needed: the day-only model, fitted by maximum likelihood,
+    predicts for each day the event frequency of that day in training. Computing it
+    directly shows where the bias comes from.
     """
     acum = np.zeros(len(y), dtype=float)
     df = pd.DataFrame({"dia": dias, "y": y, "cult": cult})
@@ -121,7 +119,7 @@ def riesgo_de_calendario_fuera_de_fold(dias, y, cult, k_pliegues, n_rep=5, semil
 
 
 def auc_intra_dia(dias, y, p):
-    """AUC dentro de cada dia, promediada con peso igual a los eventos del dia."""
+    """Within-day AUC, averaged with weight equal to the events of the day."""
     d = pd.DataFrame({"dia": dias, "y": y, "p": p})
     num = den = 0.0
     for _, g in d.groupby("dia"):
@@ -141,10 +139,10 @@ def main() -> None:
     real = pp[tarde].reset_index(drop=True)
 
     # --------------------------------------------------------------- A
-    # Simulacion: misma estructura de dias y eventos, etiqueta permutada DENTRO
-    # de cada dia. Asi no queda nada que aprender y lo unico que sobrevive es el
-    # artefacto de dejar fuera.
-    print("=== A. Simulacion sobre datos sin senal ===")
+    # Simulation: same structure of days and events, label permuted WITHIN each day.
+    # That leaves nothing to learn and the only thing that survives is the leave-out
+    # artefact.
+    print("=== A. Simulation on data without signal ===")
     rng = np.random.default_rng(SEED)
     filas = []
     for k in (2, 3, 5, 10, 20):
@@ -162,10 +160,10 @@ def main() -> None:
                       "auc_intra_dia_simulada": float(np.mean(vals)),
                       "de": float(np.std(vals)),
                       "sesgo_simulado": 0.5 - float(np.mean(vals))})
-        print(f"  {k:>2} pliegues: AUC intra-dia {np.mean(vals):.4f} "
-              f"(de {np.std(vals):.4f}) -> sesgo {0.5 - np.mean(vals):+.4f}")
+        print(f"  {k:>2} folds: within-day AUC {np.mean(vals):.4f} "
+              f"(sd {np.std(vals):.4f}) -> bias {0.5 - np.mean(vals):+.4f}")
 
-    # misma cosa variando los eventos por dia, con el numero de pliegues del protocolo
+    # same thing varying events per day, with the number of folds of the protocol
     for frac in (0.1, 0.25, 0.5, 1.0):
         vals = []
         for _ in range(20):
@@ -183,25 +181,25 @@ def main() -> None:
                       "auc_intra_dia_simulada": float(np.mean(vals)),
                       "de": float(np.std(vals)),
                       "sesgo_simulado": 0.5 - float(np.mean(vals))})
-        print(f"  {frac:>4} de los eventos por dia: AUC intra-dia {np.mean(vals):.4f} "
-              f"(de {np.std(vals):.4f}) -> sesgo {0.5 - np.mean(vals):+.4f}")
+        print(f"  {frac:>4} of the events per day: within-day AUC {np.mean(vals):.4f} "
+              f"(sd {np.std(vals):.4f}) -> bias {0.5 - np.mean(vals):+.4f}")
 
     A = pd.DataFrame(filas)
     A.round(5).to_csv(TABLAS / "35_sesgo_simulado.csv", index=False)
 
     # --------------------------------------------------------------- B
-    print("\n=== B. La prediccion contra el valor observado ===")
+    print("\n=== B. The prediction against the observed value ===")
     y = real["y"].to_numpy()
     p_cal = riesgo_de_calendario_fuera_de_fold(
         real["dia"].to_numpy(), y, real["cult"].to_numpy(), 5, n_rep=5)
     auc_directo = auc_intra_dia(real["dia"].to_numpy(), y, p_cal)
 
-    # el rival tal como lo corre el protocolo (logistica L2 con el dia como categorias)
+    # the rival as the protocol runs it (L2 logistic with day as categories)
     dia_cols = [f"d{k}" for k in range(3, 12)] + ["d12p"]
     p_prot = c15.predicciones_fuera_de_fold(pp, dia_cols)
     auc_prot, _ = s27.auc_dentro_del_dia(real, p_prot[tarde])
 
-    # la simulacion sin senal, con el mismo diseno
+    # the simulation without signal, with the same design
     sim5 = A[(A["variante"] == "pliegues") & (A["valor"] == 5)].iloc[0]
 
     B = pd.DataFrame([
@@ -210,18 +208,19 @@ def main() -> None:
         {"origen": "Frecuencia de eventos del dia, sin regresion",
          "auc_intra_dia": auc_directo, "sesgo": 0.5 - auc_directo},
         {"origen": "Simulacion sin ninguna senal, mismo diseno",
-         "auc_intra_dia": sim5["auc_intra_dia_simulada"], "sesgo": sim5["sesgo_simulado"]},
+         "auc_intra_dia": sim5["auc_intra_dia_simulada"], "sesgo": sim5["sesgo_simulado"],
+         "de_replicas": sim5["de"]},
     ])
     print(B.round(4).to_string(index=False))
     B.round(5).to_csv(TABLAS / "35_sesgo_prediccion.csv", index=False)
 
     # --------------------------------------------------------------- C
-    print("\n=== C. Simulacion que conserva la estructura absorbente ===")
-    # Permutar la etiqueta dentro del dia rompe algo esencial: el evento es
-    # absorbente, asi que un cultivo que gira desaparece del conjunto en riesgo.
-    # Aqui se simula el dia del evento cultivo por cultivo, muestreando de los
-    # riesgos observados dia a dia, de modo que el conjunto en riesgo se encoge
-    # como en los datos reales. Ninguna medicion entra: lo que salga es diseno.
+    print("\n=== C. Simulation that keeps the absorbing structure ===")
+    # Permuting the label within the day breaks something essential: the event is
+    # absorbing, so a culture that shifts disappears from the risk set. Here the event
+    # day is simulated culture by culture, sampling from the risks observed day by day,
+    # so that the risk set shrinks as in the real data. No measurement goes in:
+    # whatever comes out is design.
     h = real.groupby("dia")["y"].mean()
     ultimo = pp.groupby("cult")["dia"].max()
     vals_c = []
@@ -244,34 +243,38 @@ def main() -> None:
         p_sim = c15.predicciones_fuera_de_fold(sim, dia_cols)
         vals_c.append(auc_intra_dia(sim["dia"].to_numpy(), sim["y"].to_numpy(), p_sim))
     auc_c = float(np.mean(vals_c))
-    print(f"  Rival del protocolo sobre cultivos simulados: AUC intra-dia {auc_c:.4f} "
-          f"(de {np.std(vals_c):.4f}) -> sesgo {0.5 - auc_c:+.4f}")
-    print(f"  Observado en los datos reales: {auc_prot:.4f} -> sesgo {0.5 - auc_prot:+.4f}")
+    print(f"  Protocol rival on simulated cultures: within-day AUC {auc_c:.4f} "
+          f"(sd {np.std(vals_c):.4f}) -> bias {0.5 - auc_c:+.4f}")
+    print(f"  Observed in the real data: {auc_prot:.4f} -> bias {0.5 - auc_prot:+.4f}")
+    # The deviation between replicates goes to the cell: the text cites it and
+    # before it only appeared in the run log.
     B.loc[len(B)] = {"origen": "Simulacion con evento absorbente, mismo diseno y mismo estimador",
-                     "auc_intra_dia": auc_c, "sesgo": 0.5 - auc_c}
+                     "auc_intra_dia": auc_c, "sesgo": 0.5 - auc_c,
+                     "de_replicas": float(np.std(vals_c))}
     B.round(5).to_csv(TABLAS / "35_sesgo_prediccion.csv", index=False)
     print()
     print(B.round(4).to_string(index=False))
 
-    print("\nLectura: el revisor tenia razon y la simulacion lo confirma.")
-    print("  - La parte C no usa NINGUNA medicion de cultivo: solo la estructura de")
-    print("    dias en riesgo, los riesgos diarios observados y el mismo estimador.")
-    print(f"    Da {auc_c:.3f} de AUC intra-dia (de {np.std(vals_c):.3f}) contra {auc_prot:.3f}")
-    print("    observado, o sea reproduce el valor dentro de una desviacion estandar.")
-    print("    El 0.322 es un artefacto del diseno, no una propiedad de estos datos.")
-    print("  - De que depende: crece de forma monotona con la finura de la particion")
-    print("    (0.053 con 2 pliegues, 0.161 con 5, 0.324 con 20) y decrece con los")
-    print("    eventos por dia (0.365 con el 10% de los eventos, 0.169 con todos).")
-    print("  - La parte A permuta la etiqueta DENTRO del dia y por eso se queda corta")
-    print("    (0.161 contra 0.322): esa permutacion rompe el caracter absorbente del")
-    print("    evento, porque deja en riesgo a cultivos que ya giraron. Esa diferencia")
-    print("    es informativa: la mitad del sesgo viene de dejar fuera el propio")
-    print("    evento y la otra mitad de que el conjunto en riesgo se encoge con el.")
-    print("  - Consecuencia para el articulo: lo que generaliza NO es 0.322, es que el")
-    print("    sesgo es predecible a partir del diseno. Cada estudio puede simularlo")
-    print("    para el suyo antes de ver sus datos, con estas veinte lineas.")
-    print(f"\nTablas en {TABLAS}")
-    print("Analisis POST HOC pedido en revision.")
+    print("\nReading: the objection is correct and the simulation confirms it.")
+    print("  - Part C uses NO culture measurement: only the structure of days at")
+    print("    risk, the observed daily risks and the same estimator.")
+    print(f"    It gives {auc_c:.3f} within-day AUC (sd {np.std(vals_c):.3f}) against {auc_prot:.3f}")
+    print("    observed: it reproduces the sign and order of magnitude of the bias, but")
+    print(f"    overestimates it by {abs((0.5 - auc_c) - (0.5 - auc_prot)):.3f}, more than one deviation, so it bounds it")
+    print("    rather than matching it. The value is an artefact of the design, not a")
+    print("    property of these data.")
+    print("  - What it depends on: it grows monotonically with the fineness of the partition")
+    print("    and decreases with events per day; the series are in")
+    print("    35_sesgo_simulado.csv and 39_sesgo_absorbente.csv.")
+    print("  - Part A permutes the label WITHIN the day, which leaves at risk cultures")
+    print("    that have already shifted and breaks the absorbing nature of the event; the")
+    print("    two simulations stay above the observed bias, so the mechanism is")
+    print("    identified and its size only bounded.")
+    print("  - Consequence for the article: what generalizes is not the figure, it is that the")
+    print("    bias is predictable from the design. Each study can simulate it")
+    print("    for its own before seeing its data, with these twenty lines.")
+    print(f"\nTables in {TABLAS}")
+    print("POST HOC analysis requested in review.")
 
 
 if __name__ == "__main__":

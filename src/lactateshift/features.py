@@ -1,10 +1,10 @@
-"""Variables predictoras de una ventana temprana.
+"""Predictor variables from an early window.
 
-Ninguna variable depende de datos posteriores al ultimo dia de la ventana ni
-de otras series. Los faltantes se dejan como NaN; la imputacion se hace en el
-pipeline de modelado, dentro de cada fold.
+No variable depends on data after the last day of the window or on other
+series. Missing values are left as NaN; imputation is done in the modelling
+pipeline, inside each fold.
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ __all__ = ["slope", "early_window_features"]
 
 
 def slope(days: Sequence[float], values: Sequence[float]) -> float:
-    """Pendiente por minimos cuadrados. NaN si hay menos de dos puntos."""
+    """Least-squares slope. NaN if there are fewer than two points."""
     d = np.asarray(days, dtype=float)
     v = np.asarray(values, dtype=float)
     m = np.isfinite(d) & np.isfinite(v)
@@ -30,12 +30,13 @@ def slope(days: Sequence[float], values: Sequence[float]) -> float:
 def _causal_window(
     g: pd.DataFrame, day_col: str, window: int, value_cols: list[str]
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Dias 1..window en rejilla completa, rellenando solo con el dia anterior
-    (ffill). Devuelve la tabla rellenada y la mascara de lo medido antes de
-    rellenar."""
+    """Days 1..window on a complete grid, filled only from the previous day
+    (ffill). Returns the filled table and the mask of what was measured before
+    filling.
+    """
     w = g[g[day_col] <= window]
     if w[day_col].duplicated().any():
-        raise ValueError("hay dias repetidos dentro de una misma serie")
+        raise ValueError("there are repeated days within one series")
     w = w.set_index(day_col).reindex(np.arange(1, window + 1))
     medido = w[value_cols].notna()
     w[value_cols] = w[value_cols].ffill()
@@ -52,25 +53,25 @@ def early_window_features(
     ratios: Sequence[tuple[str, str]] = (),
     static_cols: Sequence[str] = (),
 ) -> pd.DataFrame:
-    """Construye una fila de variables por serie a partir de sus primeros dias.
+    """Build one row of variables per series from its first days.
 
-    Para cada columna en ``value_cols`` genera cuatro variables:
+    For each column in ``value_cols`` it generates four variables:
 
     ``<col>_last``
-        Ultimo valor dentro de la ventana (si falta el ultimo dia, el del dia
-        medido mas reciente).
+        Last value within the window (if the last day is missing, that of the most
+        recent measured day).
     ``<col>_slope``
-        Pendiente por minimos cuadrados, solo con los dias medidos.
+        Least-squares slope, using measured days only.
     ``<col>_mean``
-        Promedio de los dias medidos.
+        Mean of the measured days.
     ``<col>_n``
-        Numero de dias medidos (sin contar los rellenados).
+        Number of measured days (not counting filled ones).
 
-    ``ratios``: pares ``(numerador, denominador)``; agrega el cociente al
-    cierre de la ventana.
+    ``ratios``: pairs ``(numerator, denominator)``; adds the ratio at the close
+    of the window.
 
-    ``static_cols``: columnas constantes dentro de cada serie y conocidas
-    desde el inicio (por ejemplo la escala). Se toma su primer valor.
+    ``static_cols``: columns that are constant within each series and known from
+    the start (for example the scale). Their first value is taken.
     """
     value_cols = list(value_cols)
     filas = []

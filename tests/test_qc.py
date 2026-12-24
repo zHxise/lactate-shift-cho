@@ -1,4 +1,4 @@
-"""Tests del control de calidad (lactateshift.qc)."""
+"""Tests of the quality control (lactateshift.qc)."""
 
 from lactateshift import detect_shift, isolated_low_points
 
@@ -6,7 +6,7 @@ DIAS = list(range(1, 15))
 
 
 def test_senala_punto_bajo_aislado():
-    # meseta con una medicion erronea el dia 13 que produce un shift falso
+    # plateau with a wrong measurement on day 13 that produces a false shift
     v = [0.45, 0.7, 1.1, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 3.9, 3.75, 3.2, 0.7, 4.3]
     assert detect_shift(DIAS, v).occurred
     assert isolated_low_points(DIAS, v) == [13.0]
@@ -18,13 +18,13 @@ def test_no_senala_una_bajada_real():
 
 
 def test_no_senala_el_fondo_de_una_caida_reversible():
-    # 1.2 esta por debajo de sus vecinos, pero no de la mitad de su promedio
+    # 1.2 is below its neighbours, but not below half of their mean
     v = [0.5, 1.5, 2.8, 3.9, 4.5, 2.5, 1.5, 1.2, 1.8, 2.5, 3.5, 4.2, 4.8, 4.9]
     assert isolated_low_points(DIAS, v) == []
 
 
 def test_ignora_el_ruido_cerca_de_cero():
-    # 0.02 entre 0.10 y 0.12 es muy pequeno frente al maximo de 4
+    # 0.02 between 0.10 and 0.12 is tiny compared with the maximum of 4
     v = [0.5, 1.5, 3.0, 4.0, 2.0, 1.0, 0.5, 0.10, 0.02, 0.12, 0.1, 0.1, 0.1, 0.1]
     assert isolated_low_points(DIAS, v) == []
 

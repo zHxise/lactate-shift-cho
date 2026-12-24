@@ -1,60 +1,60 @@
-"""
-39 - Los recalculos que cierran la auditoria independiente de la v15.
+"""39 - The verification recalculations on v15.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-Una revision de la v15 dejo cinco objeciones marcadas como
-bloqueantes, y las cinco son recalculos de verificacion sobre comparaciones
-que el manuscrito YA hace. No se abre ningun analisis nuevo: se mide lo que ya
-estaba afirmado, con el mismo protocolo congelado (evento con censura en
-tiempo discreto, StratifiedGroupKFold 5x5 agrupado por cultivo, semilla 0, IC
-por bootstrap de cultivos completos).
+A review of v15 left five objections marked as blocking, and all five are
+verification recalculations on comparisons that the manuscript ALREADY makes. No
+new analysis is opened: what was already asserted is measured, with the same
+frozen protocol (discrete-time event with censoring, StratifiedGroupKFold 5x5
+grouped by culture, seed 0, CI by bootstrap of whole cultures).
 
-A. LA SERIE DEL SESGO, CON LA SIMULACION QUE SI CORRESPONDE
-   El script 35 tiene dos simulaciones. La parte A permuta la etiqueta DENTRO
-   del dia y por eso rompe el caracter absorbente del evento: se queda corta
-   (0.161 de sesgo con 5 pliegues contra 0.322 observado). La parte C simula el
-   dia del evento cultivo por cultivo, con el conjunto en riesgo encogiendose,
-   y reproduce el valor observado (0.341 contra 0.322). El manuscrito cita el
-   0.159 de la parte C y acto seguido la serie por numero de pliegues de la
-   parte A, como si fueran la misma simulacion. Aqui se rehace la serie entera
-   (numero de pliegues y eventos por dia) con la simulacion ABSORBENTE, que es
-   la que corresponde al diseno real.
+A. THE BIAS SERIES, WITH THE SIMULATION THAT ACTUALLY CORRESPONDS
+   Script 35 has two simulations. Part A permutes the label WITHIN the day and
+   therefore breaks the absorbing nature of the event: it falls short (0.161 of
+   bias with 5 folds against 0.322 observed). Part C simulates the event day
+   culture by culture, with the risk set shrinking, and reproduces the observed
+   value (0.341 against 0.322). The manuscript cites the 0.159 of part C and
+   right after the series by number of folds of part A, as if they were the same
+   simulation. Here the whole series is redone (number of folds and events per
+   day) with the ABSORBING simulation, which is the one that corresponds to the
+   real design.
 
-B. LA SENSIBILIDAD DEL AJUSTE AL MAXIMO CRUDO
-   La etiqueta ajusta el dia al maximo del lactato sin suavizar dentro de +-1
-   dia. Es una decision tomada mirando curvas y nunca se vario contra el AUC.
-   El script 23 varia el umbral de caida, que es otra cosa. Aqui se reconstruye
-   la etiqueta SIN ese ajuste y se reentrena y revalida el modelo contra su
-   propia etiqueta, que es lo que hace el script 23 con el umbral.
+B. THE SENSITIVITY OF THE ADJUSTMENT TO THE RAW MAXIMUM
+   The label adjusts the day to the maximum of unsmoothed lactate within ±1 day.
+   It is a decision taken looking at curves and it was never varied against the
+   AUC. Script 23 varies the drop threshold, which is another thing. Here the
+   label is rebuilt WITHOUT that adjustment and the model is retrained and
+   revalidated against its own label, which is what script 23 does with the
+   threshold.
 
-C. LA DIFERENCIA PAREADA DENTRO DEL DIA ENTRE CUATRO VARIABLES Y EL COMPLETO
-   La 3.3 concluye que no se distinguen apoyandose en la metrica desde el dia 4
-   (-0.002, IC -0.026 a +0.026). En la metrica comun, que es la que el propio
-   articulo declara como la unica donde las dos se miden igual, la distancia es
-   0.783 contra 0.823 y no habia intervalo. Aqui se calcula, remuestreando
-   cultivos completos y recalculando las dos AUC dentro de cada replica.
+C. THE PAIRED WITHIN-DAY DIFFERENCE BETWEEN FOUR VARIABLES AND THE FULL MODEL
+   Section 3.3 concludes that they cannot be told apart relying on the metric
+   from day 4 (-0.002, CI -0.026 to +0.026). In the common metric, which is the
+   one the article itself declares as the only one where both are measured
+   equally, the distance is 0.783 against 0.823 and there was no interval. Here
+   it is computed, resampling whole cultures and recomputing both AUCs inside
+   each replicate.
 
-D. EL PRONOSTICO SIN CONOCER LA RECETA FUTURA
-   La variable baja_T_manana se construye con la temperatura de t+1. El
-   argumento del manuscrito es que el cambio esta programado de antemano, pero
-   el propio texto declara que los datos no lo confirman. Aqui se mide el costo
-   de no saberlo, de dos maneras: quitando solo esa variable y quitando la
-   receta entera.
+D. THE FORECAST WITHOUT KNOWING THE FUTURE RECIPE
+   The variable baja_T_manana is built with the temperature of t+1. The
+   manuscript's argument is that the change is scheduled in advance, but the text
+   itself declares that the data do not confirm it. Here the cost of not knowing
+   it is measured, in two ways: removing only that variable and removing the
+   whole recipe.
 
-E. EL PROMEDIO POR PLIEGUE PARA TODAS LAS ENTRADAS
-   El script 37 calcula el AUC dentro del dia promediada por pliegue solo para
-   el modelo completo y el calendario. La 4.1 presenta el promediado como
-   receta general, asi que hace falta para las once entradas de la Tabla 4,
-   incluidas las dos fieles del script 33, que no son regresiones.
+E. THE PER-FOLD AVERAGE FOR ALL ENTRIES
+   Script 37 computes the within-day AUC averaged per fold only for the full
+   model and the calendar. Section 4.1 presents the averaging as a general
+   recipe, so it is needed for the eleven entries of Table 4, including the two
+   faithful ones of script 33, which are not regressions.
 
-F. LOS DOS ESCALONES QUE LA TABLA 3 NO MOSTRABA
-   El 0.902 que la 3.3 cita como mejor escalon fijo es P4 (+pCO2), y ni P4 ni
-   P5 (+osmolalidad) estaban en la Tabla 3, aunque la seleccion anidada del
-   script 34 los eligio mas veces que a los demas. Aqui se evaluan con las
-   mismas funciones del script 27 para tener todas las columnas de la tabla.
+F. THE TWO STEPS THAT TABLE 3 DID NOT SHOW
+   The 0.902 that 3.3 cites as best fixed step is P4 (+pCO2), and neither P4 nor
+   P5 (+osmolality) were in Table 3, although the nested selection of script 34
+   chose them more often than the others. Here they are evaluated with the same
+   functions of script 27 to have all the columns of the table.
 
-SALIDA
+OUTPUT
    outputs/tablas/39_escalones_tabla3.csv
    outputs/tablas/39_sesgo_absorbente.csv
    outputs/tablas/39_ajuste_maximo.csv
@@ -62,10 +62,10 @@ SALIDA
    outputs/tablas/39_receta_futura.csv
    outputs/tablas/39_promedio_por_pliegue_todas.csv
 
-Ejecutar:  python analysis/39_cierre_auditoria.py
-           (unos 10-20 min; la parte E reajusta once entradas en 25 pliegues)
+Run:  python analysis/39_cierre_auditoria.py
+      (about 10-20 min; part E refits eleven entries on 25 folds)
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -104,12 +104,12 @@ MEDICIONES = list(est.MEDICIONES.values()) + ["dvcd"]
 COMPLETO = DIA + RECETA + MEDICIONES
 
 
-# --------------------------------------------------------------- utilidades
+# --------------------------------------------------------------- utilities
 def auc_dentro_del_dia_en(sub):
-    """AUC dentro de cada dia sobre un subconjunto, con peso de eventos.
+    """Within-day AUC on a subset, with event weight.
 
-    Igual que la del script 37: se separa para poder aplicarla a un pliegue.
-    Devuelve (auc, eventos_que_pesaron).
+    Same as that of script 37: it is separated so it can be applied to one fold.
+    Returns (auc, events_that_weighed).
     """
     num = den = 0.0
     for _, g in sub.groupby("dia"):
@@ -122,10 +122,10 @@ def auc_dentro_del_dia_en(sub):
 
 
 def ic_dif_dentro_del_dia(pp, p_a, p_b, n=N_BOOT, semilla=SEED):
-    """IC de AUC(b) - AUC(a) dentro del dia, remuestreando cultivos completos.
+    """CI of within-day AUC(b) - AUC(a), resampling whole cultures.
 
-    Las dos AUC se recalculan en CADA replica sobre el mismo remuestreo, que es
-    lo que hace que la diferencia sea pareada.
+    Both AUCs are recomputed in EACH replicate on the same resample, which is what
+    makes the difference paired.
     """
     rng = np.random.default_rng(semilla)
     cultivos = pp["cult"].unique()
@@ -161,7 +161,7 @@ def datos_base():
 
 # ----------------------------------------------------------------------- A
 def riesgo_calendario_fuera_de_fold(df, k, n_rep=1, semilla=SEED):
-    """Logistica L2 con el dia como categorias, fuera de fold, con k pliegues."""
+    """L2 logistic with day as categories, out of fold, with k folds."""
     acum = np.zeros(len(df))
     for rep in range(n_rep):
         cv = StratifiedGroupKFold(n_splits=k, shuffle=True, random_state=semilla + rep)
@@ -172,11 +172,11 @@ def riesgo_calendario_fuera_de_fold(df, k, n_rep=1, semilla=SEED):
 
 
 def simula_absorbente(riesgos, ultimo, rng, factor=1.0):
-    """Un conjunto de cultivos simulado dia a dia, con el evento absorbente.
+    """A set of cultures simulated day by day, with an absorbing event.
 
-    Ninguna medicion entra: solo la estructura de dias en riesgo y los riesgos
-    diarios observados (opcionalmente escalados por 'factor', que es como se
-    varian los eventos por dia sin romper el caracter absorbente).
+    No measurement goes in: only the structure of days at risk and the observed daily
+    risks (optionally scaled by 'factor', which is how events per day are varied
+    without breaking the absorbing nature).
     """
     filas = []
     base = float(riesgos.mean())
@@ -186,7 +186,7 @@ def simula_absorbente(riesgos, ultimo, rng, factor=1.0):
             y_i = int(rng.random() < h)
             filas.append({"cult": c, "dia": dia, "y": y_i})
             if y_i:
-                break            # el evento es absorbente: el cultivo sale
+                break            # the event is absorbing: the culture leaves
     sim = pd.DataFrame(filas)
     for k in range(3, 12):
         sim[f"d{k}"] = (sim["dia"] == k).astype(int)
@@ -195,21 +195,21 @@ def simula_absorbente(riesgos, ultimo, rng, factor=1.0):
 
 
 def parte_a(pp):
-    print("=== A. La serie del sesgo con la simulacion absorbente ===")
+    print("=== A. The bias series with the absorbing simulation ===")
     real = pp[pp["dia"] >= DIA_MINIMO].reset_index(drop=True)
     riesgos = real.groupby("dia")["y"].mean()
     ultimo = pp.groupby("cult")["dia"].max()
     rng = np.random.default_rng(SEED)
 
-    # el valor observado, con el estimador del protocolo
+    # the observed value, with the protocol estimator
     p_obs = c15.predicciones_fuera_de_fold(pp, DIA, n_rep=N_REP)
     auc_obs, _ = auc_dentro_del_dia_en(real.assign(p=p_obs[(pp["dia"] >= DIA_MINIMO).to_numpy()]))
 
     filas = []
-    # Las dos columnas importan: el valor observado se calcula promediando las
-    # 5 repeticiones del protocolo, y la serie publicada se habia calculado con
-    # UNA sola particion. Con una particion el ruido de con quien le toca
-    # compartir pliegue tapa parte de la inversion, asi que el sesgo sale menor.
+    # Both columns matter: the observed value is computed averaging the 5
+    # repetitions of the protocol, and the published series had been computed with a
+    # SINGLE split. With one split the noise of who one happens to share a fold with
+    # hides part of the inversion, so the bias comes out smaller.
     for n_rep in (1, N_REP):
         for variante, valores in (("pliegues", (2, 3, 5, 10, 20)),
                                   ("fraccion de eventos por dia", (0.1, 0.25, 0.5, 1.0))):
@@ -233,23 +233,23 @@ def parte_a(pp):
                               "auc_intra_dia_simulada": float(np.mean(vals)),
                               "de": float(np.std(vals)), "replicas": len(vals),
                               "sesgo_simulado": 0.5 - float(np.mean(vals))})
-                print(f"  [{n_rep} particion(es)] {variante} = {v}: AUC intra-dia "
-                      f"{np.mean(vals):.4f} (de {np.std(vals):.4f}) -> "
-                      f"sesgo {0.5 - np.mean(vals):+.4f}")
+                print(f"  [{n_rep} split(s)] {variante} = {v}: within-day AUC "
+                      f"{np.mean(vals):.4f} (sd {np.std(vals):.4f}) -> "
+                      f"bias {0.5 - np.mean(vals):+.4f}")
     out = pd.DataFrame(filas)
     out.round(5).to_csv(TABLAS / "39_sesgo_absorbente.csv", index=False)
-    print(f"  observado en los datos reales (5 pliegues): AUC {auc_obs:.4f} -> "
-          f"sesgo {0.5 - auc_obs:+.4f}")
+    print(f"  observed in the real data (5 folds): AUC {auc_obs:.4f} -> "
+          f"bias {0.5 - auc_obs:+.4f}")
     return out, auc_obs
 
 
 # ----------------------------------------------------------------------- B
 def dia_shift_sin_ajuste(dias, lac, vcd, D=0.0):
-    """La etiqueta del script 11 SIN el ajuste al maximo crudo (+-1 dia).
+    """The label of script 11 WITHOUT the adjustment to the raw maximum (±1 day).
 
-    Copia literal de d11.dia_shift_por_tasa cambiando solo el ultimo paso: en
-    vez de mover el dia al maximo del lactato sin suavizar dentro de +-1, se
-    devuelve el dia en que la tasa especifica se vuelve negativa.
+    Literal copy of d11.dia_shift_por_tasa changing only the last step: instead of
+    moving the day to the maximum of unsmoothed lactate within ±1, the day on which
+    the specific rate becomes negative is returned.
     """
     d_ini, q = d10.tasas(dias, lac, vcd, D)
     _, L_crudo = regularize(dias, lac)
@@ -265,7 +265,7 @@ def dia_shift_sin_ajuste(dias, lac, vcd, D=0.0):
                 bajo = min(bajo, L_suave[k])
             if pico <= 0 or (pico - bajo) / pico < d11.CAIDA_MIN:
                 continue
-            return float(d_ini[0] + i)      # sin refinar al maximo crudo
+            return float(d_ini[0] + i)      # without refining to the raw maximum
     return np.nan
 
 
@@ -309,14 +309,14 @@ def auc_de_una_etiqueta(raw_l, ev, nombre):
 
 
 def parte_b(raw, raw_l, et):
-    print("\n=== B. Sensibilidad del ajuste al maximo crudo ===")
+    print("\n=== B. Sensitivity of the adjustment to the raw maximum ===")
     sin = etiqueta_sin_ajuste(raw)
     comp = et[["evento", "dia", "excluir"]].join(sin[["evento", "dia"]], rsuffix="_sin")
     ambos = comp["evento"] & comp["evento_sin"]
     mov = (comp.loc[ambos, "dia"] - comp.loc[ambos, "dia_sin"]).value_counts().sort_index()
-    print(f"  cultivos con dia en las dos etiquetas: {int(ambos.sum())}")
-    print(f"  desplazamiento del dia (con ajuste - sin ajuste): {mov.to_dict()}")
-    print(f"  cambian de ocurrencia: {int((comp['evento'] != comp['evento_sin']).sum())}")
+    print(f"  cultures with a day in both labels: {int(ambos.sum())}")
+    print(f"  displacement of the day (with adjustment - without): {mov.to_dict()}")
+    print(f"  change occurrence: {int((comp['evento'] != comp['evento_sin']).sum())}")
 
     filas = [auc_de_una_etiqueta(raw_l, et, "del manuscrito (con ajuste al maximo crudo)"),
              auc_de_una_etiqueta(raw_l, sin, "sin el ajuste al maximo crudo")]
@@ -331,7 +331,7 @@ def parte_b(raw, raw_l, et):
 
 # ----------------------------------------------------------------------- C
 def parte_c(pp):
-    print("\n=== C. Cuatro variables contra el completo, dentro del dia ===")
+    print("\n=== C. Four variables against the full model, within day ===")
     cuatro = DIA + ["vcd", "dvcd", "ph"]
     tarde = (pp["dia"] >= DIA_MINIMO).to_numpy()
     pp4 = pp[tarde].reset_index(drop=True)
@@ -340,7 +340,7 @@ def parte_c(pp):
     a4, _ = auc_dentro_del_dia_en(pp4.assign(p=p4))
     ac, _ = auc_dentro_del_dia_en(pp4.assign(p=pc))
     ic_dif, ic4, icc = ic_dif_dentro_del_dia(pp4, p4, pc)
-    # y la misma diferencia en la metrica desde el dia 4, que es la que ya estaba
+    # and the same difference in the metric from day 4, which is the one that was already there
     _, ic_dia4 = c15.bootstrap_auc(pp4, p4, pc, n=N_BOOT)
     out = pd.DataFrame([{
         "metrica": "AUC dentro del dia (metrica comun)",
@@ -364,7 +364,7 @@ def parte_c(pp):
 
 # ----------------------------------------------------------------------- D
 def parte_d(pp):
-    print("\n=== D. El pronostico sin conocer la receta futura ===")
+    print("\n=== D. The forecast without knowing the future recipe ===")
     tarde = (pp["dia"] >= DIA_MINIMO).to_numpy()
     pp4 = pp[tarde].reset_index(drop=True)
     variantes = {
@@ -395,8 +395,8 @@ def parte_d(pp):
 
 # ----------------------------------------------------------------------- E
 def parte_e(pp):
-    """Promedio por pliegue del AUC dentro del dia, para las once entradas."""
-    print("\n=== E. Promedio por pliegue para las once entradas de la Tabla 4 ===")
+    """Per-fold average of the within-day AUC, for the eleven entries."""
+    print("\n=== E. Per-fold average for the eleven entries of Table 4 ===")
     pp = pp.copy()
     pp["dph"] = pp.groupby("cult")["ph"].diff()
     pp["dglutamina"] = pp.groupby("cult")["glutamina"].diff()
@@ -438,7 +438,7 @@ def parte_e(pp):
                 acum[k][1] += ev
                 acum[k][2].append(a)
 
-        # Ben Yahia fiel: quiebres estimados solo en entrenamiento (script 33)
+        # faithful Ben Yahia: breaks estimated on training only (script 33)
         m_tr = np.isfinite(d_tr["mu"]) & np.isfinite(d_tr["q"])
         if m_tr.sum() >= 30:
             modelo = s33.elige_quiebres(d_tr.loc[m_tr, "mu"].to_numpy(),
@@ -454,7 +454,7 @@ def parte_e(pp):
                 acum[kk][1] += ev
                 acum[kk][2].append(a)
 
-        # Li fiel: umbral elegido solo en entrenamiento (script 33)
+        # faithful Li: threshold chosen on training only (script 33)
         mejor_u, mejor_a = None, -np.inf
         for u in rejilla_li:
             s = (d_tr["dph_s"].to_numpy() >= u).astype(float)
@@ -472,9 +472,9 @@ def parte_e(pp):
                 acum[kk][0] += a * ev
                 acum[kk][1] += ev
                 acum[kk][2].append(a)
-        print(f"  pliegue {i + 1}/25 listo", end="\r", flush=True)
+        print(f"  fold {i + 1}/25 done", end="\r", flush=True)
 
-    # las agrupadas, con la misma corrida, para poner las dos lado a lado
+    # the pooled ones, with the same run, to put the two side by side
     tarde = (pp["dia"] >= DIA_MINIMO).to_numpy()
     pp4 = pp[tarde].reset_index(drop=True)
     agr = {}
@@ -503,12 +503,13 @@ def parte_e(pp):
 
 
 def parte_f(pp):
-    """P3, P4, P5 y el completo con las columnas de la Tabla 3.
+    """P3, P4, P5 and the full model with the columns of Table 3.
 
-    P3 y el completo ya estan en la tabla: se repiten como control, porque si
-    no reprodujeran 0.900 y 0.898 los otros dos no serian comparables.
+    P3 and the full model are already in the table: they are repeated as a control,
+    because if they did not reproduce 0.900 and 0.898 the other two would not be
+    comparable.
     """
-    print("\n=== F. Escalones que faltaban en la Tabla 3 ===")
+    print("\n=== F. Steps missing in Table 3 ===")
     s34 = import_module("34_anidada_y_dias_vacios")
     escalera = s34.escalera_de([f"d{k}" for k in range(3, 12)] + ["d12p"])
     y = pp["y"].to_numpy()
@@ -518,7 +519,7 @@ def parte_f(pp):
             for k in ("P3_dia_vcd_dvcd_ph", "P4_mas_pco2", "P5_mas_osmolalidad", "M3_completo")}
     filas = []
     for k, p in pred.items():
-        n_par = len(escalera[k]) + 1          # +1 por el intercepto, como en el script 27
+        n_par = len(escalera[k]) + 1          # +1 for the intercept, as in script 27
         filas.append({"modelo": k, "n_parametros": n_par,
                       "eventos_por_parametro": round(int(y.sum()) / n_par, 2),
                       "auc_todas": roc_auc_score(y, p),
@@ -532,15 +533,15 @@ def parte_f(pp):
 
 def main() -> None:
     raw, raw_l, et, pp = datos_base()
-    print(f"{len(pp)} filas, {pp['cult'].nunique()} cultivos, {int(pp['y'].sum())} eventos\n")
+    print(f"{len(pp)} rows, {pp['cult'].nunique()} cultures, {int(pp['y'].sum())} events\n")
     parte_a(pp)
     parte_b(raw, raw_l, et)
     parte_c(pp)
     parte_d(pp)
     parte_e(pp)
     parte_f(pp)
-    print(f"\nTablas en {TABLAS}")
-    print("Analisis POST HOC: recalculos de verificacion pedidos en auditoria.")
+    print(f"\nTables in {TABLAS}")
+    print("POST HOC analysis: verification recalculations requested in review.")
 
 
 if __name__ == "__main__":

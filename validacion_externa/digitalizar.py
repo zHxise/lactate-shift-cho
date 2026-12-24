@@ -1,30 +1,30 @@
-"""Extrae las curvas de lactato de los articulos de la validacion externa.
+"""Extracts the lactate curves from the articles of the external validation.
 
-Genera validacion_externa/curvas.csv, el archivo de entrada de comparar.py.
-Metodo detallado y limitaciones en DIGITALIZACION.md.
+Generates validacion_externa/curvas.csv, the input file of comparar.py. Detailed
+method and limitations in DIGITALIZACION.md.
 
-Requiere los PDF en validacion_externa/fuentes/ (no estan en git por copyright;
-LEEME.txt dice de donde bajarlos) y PyMuPDF:
+Requires the PDFs in validacion_externa/fuentes/ (they are not in git because of
+copyright; README.txt says where to download them) and PyMuPDF:
 
     pip install pymupdf
     python validacion_externa/digitalizar.py
 
-Tres tipos de extraccion, de mas a menos exacta:
+Three types of extraction, from most to least exact:
 
-- Lularevic 2019, Fig. 4.4: la figura es vectorial. Cada marcador es un objeto
-  del PDF con coordenadas exactas, asi que no hay nada que "leer a ojo".
-- Becker 2019, Fig. 2D: imagen. Los marcadores rellenos (circulos negros de NOB,
-  cuadrados rojos de COP) se localizan por color y forma de manera automatica.
-- Becker 2019 (REF, triangulos huecos) y Yin 2025, Fig. 2d: lectura manual
-  sobre la figura ampliada, porque los marcadores se enciman con las barras de
-  error y entre si. Los valores estan escritos abajo; la figura de control
-  permite comprobarlos a simple vista.
+- Lularevic 2019, Fig. 4.4: the figure is vector graphics. Each marker is a PDF
+  object with exact coordinates, so there is nothing to "read by eye".
+- Becker 2019, Fig. 2D: image. The filled markers (black circles of NOB, red
+  squares of COP) are located automatically by colour and shape.
+- Becker 2019 (REF, hollow triangles) and Yin 2025, Fig. 2d: manual reading on
+  the enlarged figure, because the markers overlap with the error bars and with
+  each other. The values are written below; the control figure allows them to be
+  checked by eye.
 
-Con --control ademas guarda en fuentes/ figuras que dibujan los puntos
-extraidos encima de la figura original (requiere matplotlib). Se quedan en
-fuentes/ porque contienen la figura del articulo.
+With --control it also saves in fuentes/ figures that draw the extracted points
+over the original figure (requires matplotlib). They stay in fuentes/ because
+they contain the article's figure.
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 from __future__ import annotations
@@ -44,51 +44,52 @@ def _pymupdf():
     try:
         import pymupdf
     except ImportError:
-        sys.exit("Falta PyMuPDF: pip install pymupdf")
+        sys.exit("PyMuPDF is missing: pip install pymupdf")
     return pymupdf
 
 
 def _recta(pos, val):
-    """Ajuste lineal valor = a*pos + b a partir de las marcas de un eje."""
+    """Linear fit value = a*pos + b from the tick marks of an axis."""
     a, b = np.polyfit(np.asarray(pos, float), np.asarray(val, float), 1)
     return lambda p: a * np.asarray(p, float) + b
 
 
 # ---------------------------------------------------------------------------
-# Lularevic 2019 (tesis EngD, UCL), Figura 4.4, pagina impresa 110
+# Lularevic 2019 (EngD thesis, UCL), Figure 4.4, printed page 110
 # ---------------------------------------------------------------------------
 
 def _pagina_fig44(doc):
-    # El texto "Figure 4.4 A)" aparece tambien en el indice de figuras; la pagina
-    # correcta es la que ademas contiene los trazos vectoriales de la grafica.
+    # The text "Figure 4.4 A)" also appears in the list of figures; the correct page
+    # is the one that also contains the vector strokes of the plot.
     for p in doc:
         if "Figure 4.4 A)" in p.get_text() and len(p.get_drawings()) > 300:
             return p
-    sys.exit("No encontre la Figura 4.4 en lularevic2019.pdf")
+    sys.exit("Figure 4.4 not found in lularevic2019.pdf")
 
 
 def _eje_x(palabras, y_min, y_max, x_min, x_max):
-    """Calibra el eje del tiempo con los centros de sus numeros."""
+    """Calibrates the time axis with the centres of its numbers."""
     marcas = [((w[0] + w[2]) / 2, float(w[4])) for w in palabras
               if y_min <= w[1] <= y_max and x_min <= w[0] <= x_max and w[4].isdigit()]
     return _recta([m[0] for m in marcas], [m[1] for m in marcas])
 
 
 def _eje_y(palabras, lineas, x_min, x_max, y_min, y_max):
-    """Calibra el eje del lactato.
+    """Calibrates the lactate axis.
 
-    La pendiente sale de los centros de los numeros del eje; el cero se ancla
-    en la linea del eje horizontal, que es exacta (el centro vertical de un
-    numero queda unas decimas de punto por encima de su marca)."""
+    The slope comes from the centres of the axis numbers; zero is anchored on the
+    line of the horizontal axis, which is exact (the vertical centre of a number sits
+    a few tenths of a point above its tick).
+    """
     marcas = [((w[1] + w[3]) / 2, float(w[4])) for w in palabras
               if x_min <= w[0] <= x_max and y_min <= w[1] <= y_max and w[4].isdigit()]
     pendiente = np.polyfit([m[0] for m in marcas], [m[1] for m in marcas], 1)[0]
-    base = max(y for y in lineas if y_min <= y <= y_max + 10)   # linea del eje x
+    base = max(y for y in lineas if y_min <= y <= y_max + 10)   # x axis line
     return lambda y: pendiente * (np.asarray(y, float) - base)
 
 
 def _es_leyenda(cx, cy, palabras):
-    # Un simbolo de leyenda tiene su etiqueta de texto justo a la derecha.
+    # A legend symbol has its text label just to the right.
     return any(abs((w[1] + w[3]) / 2 - cy) < 3 and 0 < w[0] - cx < 12
                and any(ch.isalpha() for ch in w[4])
                for w in palabras)
@@ -98,8 +99,8 @@ def _centro(dibujo):
     r = dibujo["rect"]
     tipos = "".join(it[0] for it in dibujo["items"])
     if tipos == "lll":
-        # Triangulo: el dato esta en el centroide (verificado: los triangulos
-        # con lactato 0 caen exactamente sobre el eje con esta regla).
+        # Triangle: the datum is at the centroid (verified: the triangles with lactate 0
+        # fall exactly on the axis with this rule).
         vertices = {(round(p.x, 3), round(p.y, 3)) for it in dibujo["items"] for p in it[1:3]}
         v = np.array(sorted(vertices))
         return float(v[:, 0].mean()), float(v[:, 1].mean())
@@ -131,25 +132,25 @@ def lularevic() -> list[dict]:
                 and d["rect"].width > 150]
 
     paneles = {
-        # panel: (zona de datos, calibracion x, calibracion y, series)
+        # panel: (data area, x calibration, y calibration, series)
         "B": ((322, 130, 493, 256),
               _eje_x(palabras, 255, 258, 330, 480),
               _eje_y(palabras, lineas_h, 310, 318, 128, 254),
-              {"CY01": ((0.94, 0.25, 0.25), "cccc")}),          # circulos rojos
+              {"CY01": ((0.94, 0.25, 0.25), "cccc")}),          # red circles
         "D": ((322, 280, 493, 406),
               _eje_x(palabras, 405, 408, 330, 480),
               _eje_y(palabras, lineas_h, 310, 318, 290, 404),
-              {"3C12": ((0.0, 0.0, 0.0), "re"),                   # cuadrados negros
-               "R33A": ((0.5, 0.5, 0.5), "lll"),                  # triangulos grises
-               "EB7": ((0.75, 0.75, 0.75), "llll")}),             # rombos gris claro
+              {"3C12": ((0.0, 0.0, 0.0), "re"),                   # black squares
+               "R33A": ((0.5, 0.5, 0.5), "lll"),                  # grey triangles
+               "EB7": ((0.75, 0.75, 0.75), "llll")}),             # light grey diamonds
     }
     filas = []
     for panel, (zona, a_horas, a_mM, series) in paneles.items():
         for curva, (color, tipos) in series.items():
             pts = _marcadores(dibujos, palabras, color, tipos, zona)
             for cx, cy in pts:
-                # max(.., 0): la calibracion por centros de numeros deja la
-                # primera muestra en -0.1 h; es el tiempo 0.
+                # max(.., 0): the calibration by number centres leaves the first sample at
+                # -0.1 h; it is time 0.
                 h, mM = max(float(a_horas(cx)), 0.0), float(a_mM(cy))
                 filas.append({"articulo": "lularevic2019", "curva": curva,
                               "dia": round(h / 24, 3), "lactato": round(max(mM, 0.0), 2),
@@ -159,7 +160,7 @@ def lularevic() -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# Becker et al. 2019, Front. Bioeng. Biotechnol. 7:76, Figura 2D
+# Becker et al. 2019, Front. Bioeng. Biotechnol. 7:76, Figure 2D
 # ---------------------------------------------------------------------------
 
 def _imagen_becker():
@@ -167,15 +168,15 @@ def _imagen_becker():
     doc = fitz.open(FUENTES / "becker2019.pdf")
     for p in doc:
         for im in p.get_images(full=True):
-            if (im[2], im[3]) == (2008, 1242):          # la Figura 2 completa
+            if (im[2], im[3]) == (2008, 1242):          # the whole Figure 2
                 pix = fitz.Pixmap(doc, im[0])
                 a = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)
-                return a[621:, 1004:, :3].astype(int)   # cuadrante inferior derecho = panel D
-    sys.exit("No encontre la Figura 2 en becker2019.pdf")
+                return a[621:, 1004:, :3].astype(int)   # lower right quadrant = panel D
+    sys.exit("Figure 2 not found in becker2019.pdf")
 
 
 def _centros_etiquetas(mascara, eje):
-    """Centros de los grupos de pixeles oscuros (los numeros de un eje)."""
+    """Centres of the groups of dark pixels (the numbers of an axis)."""
     perfil = mascara.any(axis=1 if eje == "y" else 0)
     lab, n = ndi.label(ndi.binary_closing(perfil, np.ones(13)))
     return [float(np.mean(np.where(lab == k)[0])) for k in range(1, n + 1)]
@@ -183,10 +184,10 @@ def _centros_etiquetas(mascara, eje):
 
 def _calibrar_becker(img):
     oscuro = img.max(axis=2) < 128
-    # numeros del eje y (120 arriba ... 0 abajo), a la izquierda del eje
+    # y axis numbers (120 top ... 0 bottom), to the left of the axis
     cy = _centros_etiquetas(oscuro[20:520, 80:152], "y")
     a_mM = _recta(np.array(cy) + 20, [120, 100, 80, 60, 40, 20, 0])
-    # numeros del eje x (0, 72, ..., 360 h), debajo del eje
+    # x axis numbers (0, 72, ..., 360 h), below the axis
     cx = _centros_etiquetas(oscuro[505:545, 140:], "x")
     a_horas = _recta(np.array(cx) + 140, [0, 72, 144, 216, 288, 360])
     return a_horas, a_mM
@@ -210,11 +211,11 @@ def _disco(d):
     return x * x + y * y <= r * r
 
 
-# REF: lectura manual (triangulos huecos, casi siempre encimados con COP o con
-# las barras de error). Horas y mmol/L, centro del triangulo. Antes de 142 h
-# los triangulos quedan bajo los marcadores de NOB y COP; a 166 h, bajo COP.
-# 285 h y 311 h: el triangulo esta tapado en parte por el cuadrado de COP y se
-# ubico por su base visible.
+# REF: manual reading (hollow triangles, almost always overlapping COP or the
+# error bars). Hours and mmol/L, centre of the triangle. Before 142 h the
+# triangles are under the NOB and COP markers; at 166 h, under COP. 285 h and
+# 311 h: the triangle is partly covered by the COP square and was located by its
+# visible base.
 BECKER_REF = [(142, 36.6), (154, 42.8), (178, 43.6), (190, 52.9), (202, 52.9),
               (214, 57.7), (225, 62.0), (238, 62.3), (250, 69.5), (262, 69.6),
               (273, 77.0), (285, 83.9), (296, 88.7), (311, 91.5)]
@@ -225,16 +226,16 @@ def becker() -> list[dict]:
     a_horas, a_mM = _calibrar_becker(img)
     r, g, b = img[:, :, 0], img[:, :, 1], img[:, :, 2]
     datos = np.zeros(r.shape, bool)
-    datos[48:494, 140:970] = True          # dentro de los ejes
-    datos[:170, :330] = False              # fuera la leyenda
+    datos[48:494, 140:970] = True          # inside the axes
+    datos[:170, :330] = False              # legend out
 
     series = {
-        # NOB: circulos negros rellenos. La apertura con un disco de 13 px borra
-        # lineas, barras de error y texto, y deja solo los circulos (~17 px).
+        # NOB: filled black circles. Opening with a 13 px disc erases lines, error bars
+        # and text, and leaves only the circles (~17 px).
         "NOB": (_manchas((r < 90) & (g < 90) & (b < 90) & datos, _disco(13), 150), "automatico"),
-        # COP: cuadrados rojos. Solo se aceptan los que se ven completos o casi
-        # (area >= 75% de un cuadrado aislado de 16x16); los que NOB tapa en
-        # parte (antes de 142 h) se omiten en lugar de estimarse.
+        # COP: red squares. Only those seen complete or almost complete are accepted
+        # (area >= 75% of an isolated 16x16 square); those that NOB partly covers (before
+        # 142 h) are omitted instead of estimated.
         "COP": (_manchas((r > 180) & (g < 90) & (b < 90) & datos, np.ones((7, 7)), 192), "automatico"),
     }
     filas = []
@@ -252,17 +253,16 @@ def becker() -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# Yin et al. 2025, Cytotechnology 77:145, Figura 2d
+# Yin et al. 2025, Cytotechnology 77:145, Figure 2d
 # ---------------------------------------------------------------------------
 
-# Lectura manual, g/L, dias 0-14, centro del marcador (media de n = 3).
-# Hasta el dia 7 las dos condiciones son el mismo proceso (el cambio de
-# difusor ocurre el dia 7) y sus marcadores se enciman: se asigna el mismo
-# valor a ambas.
+# Manual reading, g/L, days 0-14, centre of the marker (mean of n = 3). Up to
+# day 7 the two conditions are the same process (the sparger change happens on day
+# 7) and their markers overlap: the same value is assigned to both.
 _YIN_COMUN = [0.30, 0.97, 2.05, 2.25, 2.43, 2.68, 2.97, 3.13]
 YIN = {
-    "vvm_bajo": _YIN_COMUN + [4.16, 4.69, 5.58, 5.40, 5.36, 5.60, 5.90],   # circulos huecos
-    "vvm_alto": _YIN_COMUN + [3.40, 3.82, 4.03, 3.86, 3.57, 3.10, 2.74],   # triangulos
+    "vvm_bajo": _YIN_COMUN + [4.16, 4.69, 5.58, 5.40, 5.36, 5.60, 5.90],   # hollow circles
+    "vvm_alto": _YIN_COMUN + [3.40, 3.82, 4.03, 3.86, 3.57, 3.10, 2.74],   # triangles
 }
 
 
@@ -277,16 +277,16 @@ def _imagen_yin():
     doc = fitz.open(FUENTES / "yin2025.pdf")
     for p in doc:
         for im in p.get_images(full=True):
-            if (im[2], im[3]) == (2032, 1125):          # la Figura 2 completa
+            if (im[2], im[3]) == (2032, 1125):          # the whole Figure 2
                 pix = fitz.Pixmap(doc, im[0])
                 a = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n)
                 a = a[562:1125, 0:677]                   # panel d
                 return np.repeat(a[:, :, :1], 3, axis=2) if a.shape[2] == 1 else a[:, :, :3]
-    sys.exit("No encontre la Figura 2 en yin2025.pdf")
+    sys.exit("Figure 2 not found in yin2025.pdf")
 
 
 # ---------------------------------------------------------------------------
-# Figuras de control
+# Control figures
 # ---------------------------------------------------------------------------
 
 def figuras_control(filas: list[dict]) -> None:
@@ -305,7 +305,7 @@ def figuras_control(filas: list[dict]) -> None:
         for curva, (xs, ys) in puntos.items():
             ax.scatter(xs, ys, s=70, facecolors="none", edgecolors=colores[curva],
                        linewidths=1.6, label=curva)
-        # fuera de la grafica, para que no tape ningun punto
+        # outside the plot, so that it does not cover any point
         ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1), borderaxespad=0)
         ax.set_title(titulo)
         ax.axis("off")
@@ -313,7 +313,7 @@ def figuras_control(filas: list[dict]) -> None:
         plt.close(fig)
         print(f"  control: fuentes/{nombre}")
 
-    # Lularevic: se renderiza la pagina a 4x y se dibujan las coordenadas exactas
+    # Lularevic: the page is rendered at 4x and the exact coordinates are drawn
     pag = _pagina_fig44(fitz.open(FUENTES / "lularevic2019.pdf"))
     z = 4
     pix = pag.get_pixmap(matrix=fitz.Matrix(z, z), clip=fitz.Rect(300, 125, 520, 430))
@@ -324,9 +324,9 @@ def figuras_control(filas: list[dict]) -> None:
             xs, ys = pts.setdefault(f["curva"], ([], []))
             xs.append((f["_px"][0] - 300) * z)
             ys.append((f["_px"][1] - 125) * z)
-    dibujar(fondo, pts, "control_lularevic2019.png", "Lularevic 2019, Fig. 4.4 B y D")
+    dibujar(fondo, pts, "control_lularevic2019.png", "Lularevic 2019, Fig. 4.4 B and D")
 
-    # Becker: puntos automaticos en su pixel; REF, convertido con la calibracion
+    # Becker: automatic points at their pixel; REF, converted with the calibration
     img = _imagen_becker()
     a_horas, a_mM = _calibrar_becker(img)
     malla = np.linspace(0, img.shape[1], 2000), np.linspace(0, img.shape[0], 2000)
@@ -339,10 +339,10 @@ def figuras_control(filas: list[dict]) -> None:
             ys.append(np.interp(f["lactato"], mM_de_px[::-1], malla[1][::-1]))
     dibujar(img.astype(np.uint8), pts, "control_becker2019.png", "Becker 2019, Fig. 2D")
 
-    # Yin: calibrado con las marcas de los ejes del panel d (en pixeles del recorte)
+    # Yin: calibrated with the tick marks of the panel d axes (in crop pixels)
     img = _imagen_yin()
-    px_x = _recta([0, 14], [139.0, 627.5])        # dia -> pixel x (marcas 0 y 14)
-    px_y = _recta([0, 8], [419.5, 9.0])           # g/L -> pixel y (marcas 0 y 8)
+    px_x = _recta([0, 14], [139.0, 627.5])        # day -> x pixel (ticks 0 and 14)
+    px_y = _recta([0, 8], [419.5, 9.0])           # g/L -> y pixel (ticks 0 and 8)
     pts = {}
     for f in filas:
         if f["articulo"] == "yin2025":
@@ -356,7 +356,7 @@ def main() -> None:
     faltan = [n for n in ("becker2019.pdf", "lularevic2019.pdf", "yin2025.pdf")
               if not (FUENTES / n).exists()]
     if faltan:
-        sys.exit(f"Faltan en {FUENTES}: {', '.join(faltan)}. Ver fuentes/LEEME.txt.")
+        sys.exit(f"Missing in {FUENTES}: {', '.join(faltan)}. See fuentes/README.txt.")
     filas = becker() + yin() + lularevic()
     t = pd.DataFrame(filas)
     publicas = ["articulo", "curva", "dia", "lactato", "empieza_en_cero"]
@@ -366,7 +366,7 @@ def main() -> None:
                .agg(puntos=("dia", "size"), metodo=("_metodo", "first"),
                     primera_h=("_horas", "min"), ultima_h=("_horas", "max")))
     print(resumen.round(1).to_string())
-    print(f"\n{len(t)} puntos en {len(resumen)} curvas -> {AQUI / 'curvas.csv'}")
+    print(f"\n{len(t)} points in {len(resumen)} curves -> {AQUI / 'curvas.csv'}")
     if "--control" in sys.argv:
         figuras_control(filas)
 

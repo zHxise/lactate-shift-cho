@@ -1,47 +1,46 @@
-"""
-14 - Modelo cinetico sencillo del perfil de lactato (paso 3).
+"""14 - Simple kinetic model of the lactate profile (step 3).
 
-La Dra. Kontoravdi prefiere un enfoque mecanistico e interpretable, y le
-interesa el perfil de lactato, no solo el dia del shift. Este es el modelo
-mas simple que cumple eso, siguiendo la logica de COSMIC-dFBA: el
-metabolismo del cultivo es una mezcla de dos estados celulares, cada uno con
-su propia cinetica.
+Dr. Kontoravdi prefers a mechanistic and interpretable approach, and is
+interested in the lactate profile, not only in the shift day. This is the
+simplest model that meets that, following the logic of COSMIC-dFBA: the
+metabolism of the culture is a mixture of two cell states, each with its own
+kinetics.
 
-BALANCE DE LACTATO POR DIA (sin dilucion, que no se conoce)
+DAILY LACTATE BALANCE (without dilution, which is unknown)
 
     delta L = (1 - f) * [ alfa * delta X  +  beta * IVCD ]  -  f * k * L * IVCD
 
-    L      lactato;  X  VCD;  IVCD  densidad celular integrada del dia
-    f      fraccion de celulas en estado de consumo (0 antes del shift, 1 despues)
-    alfa   produccion de lactato ligada al crecimiento   } Luedeking-Piret, la
-    beta   produccion por celula no ligada al crecimiento } forma clasica
-    k      consumo por celula, proporcional al lactato disponible (cinetica de
-           primer orden: mientras mas lactato hay, mas rapido se consume)
+    L      lactate;  X  VCD;  IVCD  integrated cell density of the day
+    f      fraction of cells in the consumption state (0 before the shift, 1 after)
+    alfa   growth-linked lactate production     } Luedeking-Piret, the
+    beta   per-cell production not linked to growth } classical form
+    k      consumption per cell, proportional to available lactate (first-order
+           kinetics: the more lactate there is, the faster it is consumed)
 
-Tres parametros con significado biologico, ajustados por minimos cuadrados.
-Unidades relativas (los datos estan normalizados): los valores sirven para
-comparar cultivos entre si, no para reportar mmol/celula/dia.
+Three parameters with biological meaning, fitted by least squares. Relative
+units (the data are normalized): the values serve to compare cultures with each
+other, not to report mmol/cell/day.
 
-QUE SE EVALUA
-A. Ajuste global con el estado observado (f de la etiqueta del script 11):
-   validacion por cultivo (los parametros se ajustan sin el cultivo que se
-   simula). Se simula el perfil completo desde el lactato del dia 1, usando la
-   VCD medida, y se compara con un baseline: el perfil promedio por dia.
-B. Lo mismo pero con f PREDICHA por el modelo de riesgo diario (script 12,
-   M3, fuera de fold): f = probabilidad acumulada de haber hecho el shift.
-   Es la version que se podria usar sin conocer el desenlace.
-C. Parametros por cultivo y su relacion con la receta de temperatura.
+WHAT IS EVALUATED
+A. Global fit with the observed state (f from the script 11 label): validation
+   by culture (the parameters are fitted without the culture being simulated).
+   The full profile is simulated from the day-1 lactate, using the measured VCD,
+   and compared with a baseline: the average profile by day.
+B. The same but with f PREDICTED by the daily risk model (script 12, M3, out of
+   fold): f = cumulative probability of having shifted. It is the version that
+   could be used without knowing the outcome.
+C. Parameters per culture and their relation to the temperature recipe.
 
-Limitaciones que se declaran:
-- La VCD futura se toma como medida: el modelo reconstruye el perfil de
-  lactato dada la biomasa, no pronostica la biomasa.
-- Dos estados no explican el rebote tardio (16 cultivos vuelven a producir);
-  por eso la simulacion se evalua hasta el dia 10.
-- Sin dilucion: si la alimentacion diluye, k absorbe parte de ese efecto.
+Declared limitations:
+- Future VCD is taken as measured: the model reconstructs the lactate profile
+  given the biomass, it does not forecast the biomass.
+- Two states do not explain the late rebound (16 cultures produce again); that
+  is why the simulation is evaluated up to day 10.
+- No dilution: if feeding dilutes, k absorbs part of that effect.
 
-Ejecutar:  python analysis/14_modelo_cinetico.py
+Run:  python analysis/14_modelo_cinetico.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -67,7 +66,7 @@ SEED = 0
 
 
 def series(raw, et):
-    """Por cultivo: dias, L y X en rejilla diaria (huecos internos interpolados)."""
+    """Per culture: days, L and X on a daily grid (internal gaps interpolated)."""
     out = {}
     for cult, g in raw.sort_values("day").groupby("cult"):
         if et.loc[cult, "excluir"]:
@@ -82,7 +81,7 @@ def series(raw, et):
 
 
 def intervalos(s, f):
-    """Columnas de la regresion para cada dia t -> t+1."""
+    """Columns of the regression for each day t -> t+1."""
     L, X = s["L"].to_numpy(), s["X"].to_numpy()
     dX, ivcd = np.diff(X), (X[:-1] + X[1:]) / 2
     f = f[:-1]
@@ -101,7 +100,7 @@ def ajustar(bloques):
     A = np.vstack([b[0] for b in bloques])
     y = np.concatenate([b[1] for b in bloques])
     ok = np.isfinite(A).all(axis=1) & np.isfinite(y)
-    # alfa y beta libres; k >= 0 (consumo)
+    # alfa and beta free; k >= 0 (consumption)
     r = lsq_linear(A[ok], y[ok], bounds=([-np.inf, -np.inf, 0], [np.inf, np.inf, np.inf]))
     return r.x
 
@@ -119,16 +118,16 @@ def simular(s, f, p):
 
 
 def f_predicha(raw, et, cultivos_tr, cultivos_te):
-    """f = P(ya hizo el shift) con el modelo de riesgo M3 entrenado sin los cultivos de prueba."""
+    """f = P(has already shifted) with the M3 risk model trained without the test cultures."""
     pp = est.persona_periodo(raw, et, adelanto=1)
     dia = [f"d{k}" for k in range(3, 12)] + ["d12p"]
     cols = dia + ["temperatura", "bajo_T_hoy", "baja_T_manana"] + list(est.MEDICIONES.values()) + ["dvcd"]
     tr = pp[pp["cult"].isin(cultivos_tr)]
     m = est.modelo().fit(tr[cols], tr["y"])
-    # filas de TODOS los dias de los cultivos de prueba (sin cortar en el evento)
+    # rows of ALL days of the test cultures (without cutting at the event)
     et_ciego = et.copy()
     et_ciego["evento"] = False
-    et_ciego["tiempo"] = et_ciego["ultimo_dia"]  # hasta el ultimo dia medido
+    et_ciego["tiempo"] = et_ciego["ultimo_dia"]  # up to the last measured day
     todos = est.persona_periodo(raw, et_ciego.loc[cultivos_te], adelanto=1)
     todos["h"] = m.predict_proba(todos[cols])[:, 1]
     res = {}
@@ -143,14 +142,14 @@ def main() -> None:
     et = pd.read_csv(TABLAS / "etiquetas_evento_tasa.csv", index_col="cult")
     S = series(raw, et)
     cult = np.array(sorted(S))
-    print(f"cultivos: {len(cult)}")
+    print(f"cultures: {len(cult)}")
 
     filas, ejemplos = [], {}
     for tr_i, te_i in GroupKFold(n_splits=5).split(cult, groups=cult):
         tr, te = cult[tr_i], cult[te_i]
         p = ajustar([intervalos(S[c], f_observada(S[c], et.loc[c])) for c in tr])
         fp = f_predicha(raw, et, tr, te)
-        # baseline: perfil promedio por dia de los cultivos de entrenamiento
+        # baseline: average profile by day of the training cultures
         prom = pd.concat([S[c]["L"] for c in tr], axis=1).mean(axis=1)
         for c in te:
             s = S[c]
@@ -171,17 +170,17 @@ def main() -> None:
     ev.to_csv(TABLAS / "cinetico_rmse.csv")
     pd.concat(ejemplos, names=["cult", "dia"]).to_csv(TABLAS / "cinetico_perfiles.csv")
 
-    print(f"\n=== A/B. Error del perfil de lactato hasta el dia {DIA_MAX} (RMSE, unidades normalizadas) ===")
-    print("validacion por cultivo (5 folds); mediana y media entre cultivos:")
+    print(f"\n=== A/B. Error of the lactate profile up to day {DIA_MAX} (RMSE, normalized units) ===")
+    print("validation by culture (5 folds); median and mean across cultures:")
     print(ev.agg(["median", "mean"]).round(4).to_string())
-    print(f"el modelo con f observada gana al perfil promedio en "
-          f"{int((ev['rmse_f_observada'] < ev['rmse_perfil_promedio']).sum())} de {len(ev)} cultivos; "
-          f"con f predicha en {int((ev['rmse_f_predicha'] < ev['rmse_perfil_promedio']).sum())}")
+    print(f"the model with observed f beats the average profile in "
+          f"{int((ev['rmse_f_observada'] < ev['rmse_perfil_promedio']).sum())} of {len(ev)} cultures; "
+          f"with predicted f in {int((ev['rmse_f_predicha'] < ev['rmse_perfil_promedio']).sum())}")
 
     p_all = ajustar([intervalos(S[c], f_observada(S[c], et.loc[c])) for c in cult])
-    print(f"\nparametros globales: alfa {p_all[0]:.3f} | beta {p_all[1]:.3f} | k {p_all[2]:.3f}")
+    print(f"\nglobal parameters: alfa {p_all[0]:.3f} | beta {p_all[1]:.3f} | k {p_all[2]:.3f}")
 
-    # --- C. parametros por cultivo vs receta ------------------------------
+    # --- C. parameters per culture vs recipe ------------------------------
     rec = pd.read_csv(TABLAS / "receta_temperatura.csv", index_col="cult")
     vol = raw.groupby("cult")["Culture Volume"].first().round(5)
     par = []
@@ -189,21 +188,21 @@ def main() -> None:
         A, y = intervalos(S[c], f_observada(S[c], et.loc[c]))
         n_crec = int((A[:, 0] != 0).sum() + (A[:, 1] != 0).sum() > 0)
         if (A[:, 2] != 0).sum() < 2 or (A[:, 1] != 0).sum() < 3:
-            continue  # pocos dias en algun estado para estimar
+            continue  # too few days in one state to estimate
         ok = np.isfinite(A).all(axis=1) & np.isfinite(y)
         r = lsq_linear(A[ok], y[ok], bounds=([-np.inf, -np.inf, 0], [np.inf, np.inf, np.inf]))
         par.append({"cult": c, "alfa": r.x[0], "beta": r.x[1], "k": r.x[2]})
     par = pd.DataFrame(par).set_index("cult").join(rec[["T0", "tshift"]]).join(vol.rename("grupo"))
     par.to_csv(TABLAS / "cinetico_parametros.csv")
-    print(f"\n=== C. Parametros por cultivo ({len(par)} cultivos con suficientes dias en ambos estados) ===")
+    print(f"\n=== C. Parameters per culture ({len(par)} cultures with enough days in both states) ===")
     print(par.groupby("tshift")[["alfa", "beta", "k"]].median().round(3).rename(
-        index={0: "sin cambio de T", 1: "con cambio de T"}).to_string())
+        index={0: "no T change", 1: "with T change"}).to_string())
     g = par[par["grupo"] == 0.00202]
     if g["tshift"].nunique() == 2:
-        print("\ndentro del grupo 0.00202 (Mann-Whitney, con vs sin cambio de temperatura):")
+        print("\nwithin group 0.00202 (Mann-Whitney, with vs without temperature change):")
         for v in ("alfa", "beta", "k"):
             a, b = g.loc[g["tshift"] == 1, v], g.loc[g["tshift"] == 0, v]
-            print(f"  {v:5s} mediana {a.median():.3f} vs {b.median():.3f}  p = {mannwhitneyu(a, b).pvalue:.3f}  "
+            print(f"  {v:5s} median {a.median():.3f} vs {b.median():.3f}  p = {mannwhitneyu(a, b).pvalue:.3f}  "
                   f"(n = {len(a)} vs {len(b)})")
 
 

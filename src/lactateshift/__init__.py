@@ -1,13 +1,13 @@
-"""lactateshift: deteccion y prediccion temprana del lactate shift.
+"""lactateshift: detection and early prediction of the lactate shift.
 
-Modulos:
-    detect    deteccion del shift en una serie de lactato
-    features  variables de una ventana temprana
-    datasets  cultivos sinteticos con shift conocido
-    validate  permutacion, leave-one-group-out y SHAP fuera de fold
-    qc        puntos bajos aislados
+Modules:
+    detect    shift detection in a lactate series
+    features  variables from an early window
+    datasets  synthetic cultures with a known shift
+    validate  permutation, leave-one-group-out and out-of-fold SHAP
+    qc        isolated low points
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 from .detect import ShiftResult, detect_shift, detect_shift_batch, regularize, smooth

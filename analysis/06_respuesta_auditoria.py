@@ -1,15 +1,14 @@
-"""
-06 - Controles adicionales del modelo.
+"""06 - Additional controls of the model.
 
-A. Desempeno sin las variables de lactato (el modelo podria solo continuar
-   la curva de lactato).
-B. Leave-one-scale-out sin la variable 'escala'.
-C. Desempeno con otras definiciones del evento.
-D. Efecto de refine_peak (cambia los excluidos de 6 a 16).
+A. Performance without the lactate variables (the model might only continue
+   the lactate curve).
+B. Leave-one-scale-out without the 'escala' variable.
+C. Performance with other event definitions.
+D. Effect of refine_peak (changes the excluded from 6 to 16).
 
-Ejecutar:  python analysis/06_respuesta_auditoria.py
+Run:  python analysis/06_respuesta_auditoria.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import warnings
@@ -64,7 +63,7 @@ def cargar_tabla():
 # ---------------------------------------------------------------- A
 def experimento_a(t, nucleo):
     print("=" * 72)
-    print("A. Desempeno sin variables de lactato")
+    print("A. Performance without lactate variables")
     print("=" * 72)
     con_ev = t[t["evento"]]
     y = con_ev["dia_evento"]
@@ -82,15 +81,15 @@ def experimento_a(t, nucleo):
                       "MAE": round(mu, 3), "sd": round(sd, 3)})
     d = pd.DataFrame(filas)
     print(d.to_string(index=False))
-    print("\nSi 'SIN lactato' queda cerca de 'todas', el desempeno no depende")
-    print("de las variables de lactato.")
+    print("\nIf 'SIN lactato' stays close to 'todas', performance does not depend")
+    print("on the lactate variables.")
     d.to_csv(TABLAS / "aud_a_sin_lactato.csv", index=False)
 
 
 # ---------------------------------------------------------------- B
 def experimento_b(t, nucleo):
     print("\n" + "=" * 72)
-    print("B. Leave-one-scale-out sin darle al modelo la variable 'escala'")
+    print("B. Leave-one-scale-out without giving the model the 'escala' variable")
     print("=" * 72)
     con_ev = t[t["evento"]]
     y = con_ev["dia_evento"]
@@ -106,21 +105,21 @@ def experimento_b(t, nucleo):
                 return pipe(_m).fit(Xtr, ytr).predict(Xte)
             d = leave_one_group_out(fp, con_ev[cols], y, con_ev["escala"],
                                     mean_absolute_error, min_group_size=15)
-            print(f"  {nombre:14s} MAE ponderado {d.attrs['weighted_mean']:.3f}   "
-                  f"por escala: {[round(v,3) for v in d['score']]}")
+            print(f"  {nombre:14s} weighted MAE {d.attrs['weighted_mean']:.3f}   "
+                  f"by scale: {[round(v,3) for v in d['score']]}")
             filas.append({"variables": etiqueta, "modelo": nombre,
                           "mae_ponderado": d.attrs["weighted_mean"]})
     pd.DataFrame(filas).to_csv(TABLAS / "aud_b_loso_sin_escala.csv", index=False)
-    print("\nNota: solo son tres escalas (43, 18 y 16 cultivos).")
+    print("\nNote: there are only three scales (43, 18 and 16 cultures).")
 
 
 # ---------------------------------------------------------------- C y D
 def reconstruir(raw, **kw) -> tuple[pd.DataFrame, list[str], int]:
-    """Rehace etiquetas y variables con otros parametros de deteccion."""
+    """Redo labels and variables with other detection parameters."""
     et = detect_shift_batch(raw, id_col="cult", day_col="day",
                             value_col="[Lactate]", **kw)
     et["excluir"] = et["occurred"] & (et["day"] <= VENTANA)
-    # misma funcion que el script 03
+    # same function as script 03
     X = construir_variables(raw, extendidas=False)
     tabla = X.join(et[["occurred", "day"]].rename(
         columns={"occurred": "evento", "day": "dia_evento"})).join(et[["excluir"]])
@@ -130,10 +129,10 @@ def reconstruir(raw, **kw) -> tuple[pd.DataFrame, list[str], int]:
 
 def experimento_cd(raw):
     print("\n" + "=" * 72)
-    print("C y D. Desempeno con otras definiciones del evento")
+    print("C and D. Performance with other event definitions")
     print("=" * 72)
-    print("Cada definicion se compara contra su propio baseline. Se usan menos")
-    print("repeticiones que en el script 04, comparar solo entre filas.\n")
+    print("Each definition is compared against its own baseline. Fewer repeats are")
+    print("used than in script 04; compare only between rows.\n")
 
     filas = []
     configs = [(3, 2, 0.30, True), (3, 2, 0.30, False), (1, 2, 0.30, True),
@@ -156,9 +155,9 @@ def experimento_cd(raw):
     d = pd.DataFrame(filas)
     print(d.to_string(index=False))
     d.to_csv(TABLAS / "aud_cd_sensibilidad_desempeno.csv", index=False)
-    print(f"\nMejora sobre el baseline en todas las definiciones probadas: "
+    print(f"\nImprovement over the baseline in all definitions tried: "
           f"min {d['mejora'].min():.3f}, max {d['mejora'].max():.3f}, "
-          f"mediana {d['mejora'].median():.3f}")
+          f"median {d['mejora'].median():.3f}")
 
 
 def main():
@@ -167,7 +166,7 @@ def main():
     experimento_a(t, nucleo)
     experimento_b(t, nucleo)
     experimento_cd(raw)
-    print(f"\nTablas en {TABLAS}")
+    print(f"\nTables in {TABLAS}")
 
 
 if __name__ == "__main__":

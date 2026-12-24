@@ -1,73 +1,76 @@
-"""
-33 - Las dos entradas FIELES del benchmark, y el peso correcto de la metrica.
+"""33 - The two FAITHFUL entries of the benchmark, and the correct metric weight.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-El script 31 metio siete hipotesis publicadas al benchmark, pero cada una como
-una forma reducida: "su senal dentro de mi regresion logistica". Con los
-articulos completos en la mano, dos de esas entradas se pueden implementar como
-LO QUE SUS AUTORES HICIERON, y resulta que una de las dos estaba mal descrita.
+Script 31 put seven published hypotheses into the benchmark, but each as a
+reduced form: "its signal inside my logistic regression". With the full articles
+in hand, two of those entries can be implemented as WHAT THEIR AUTHORS DID, and
+it turns out that one of the two was wrongly described.
 
-1. BEN YAHIA et al. (2016), doi:10.1002/bit.26214. El script 31 ajustaba dos
-   rectas al LACTATO CONTRA EL TIEMPO. Eso NO es su metodo. Su regresion
-   segmentada va de las TASAS ESPECIFICAS CONTRA LA TASA ESPECIFICA DE
-   CRECIMIENTO mu, con los quiebres en el espacio de mu (ellos reportan
-   BP1 = 0.54 +/- 0.06 /dia y BP2 = 0.08 +/- 0.06 /dia), su ecuacion (9):
+1. BEN YAHIA et al. (2016), doi:10.1002/bit.26214. Script 31 fitted two lines to
+   LACTATE AGAINST TIME. That is NOT their method. Their segmented regression is
+   of the SPECIFIC RATES AGAINST THE SPECIFIC GROWTH RATE mu, with the breaks in
+   mu space (they report BP1 = 0.54 +/- 0.06 /day and BP2 = -0.08 +/- 0.06 /day),
+   their equation (9):
 
        r_k(mu) = a_1 mu + b_1 + sum_s a_{s+1} (mu - BP_s) u_s,
-       u_s = 1 si mu <= BP_s, 0 si mu > BP_s
+       u_s = 1 if mu <= BP_s, 0 if mu > BP_s
 
-   con la restriccion |BP1 - BP2| > 0.2 /dia y una prueba F al 95% para
-   decidir si un quiebre mas mejora el ajuste. Aqui se reimplementa asi: la
-   tasa especifica de lactato q contra mu, quiebres estimados por rejilla con
-   minimos cuadrados, numero de quiebres por prueba F, y el riesgo diario es la
-   probabilidad de que el q PREDICHO sea negativo. Los quiebres se estiman SOLO
-   con los pliegues de entrenamiento.
+   with the constraint |BP1 - BP2| > 0.2 /day and a 95% F test to decide whether
+   one more break improves the fit. Here it is reimplemented that way: the
+   specific lactate rate q against mu, breaks estimated by grid with least
+   squares, number of breaks by F test, and the daily risk is the probability
+   that the PREDICTED q is negative. The breaks are estimated ONLY with the
+   training folds.
 
-   OJO con mu: la VCD de este conjunto esta normalizada min-max sobre todo el
-   conjunto, asi que mu' = (dVCD_n/dt)/VCD_n NO es la tasa especifica real (el
-   corrimiento del minimo no se cancela). Es un proxy monotono dentro de cada
-   cultivo. Por eso los quiebres publicados de 0.54 y 0.08 /dia no se pueden
-   transferir y se reestiman aqui, que es lo que su propio procedimiento manda.
+   NOTE on mu: the VCD of this set is min-max normalized over the whole set, so
+   mu' = (dVCD_n/dt)/VCD_n is NOT the real specific rate (the shift of the
+   minimum does not cancel). It is a monotone proxy within each culture. That is
+   why the published breaks of 0.54 and -0.08 /day cannot be transferred and are
+   re-estimated here, which is what their own procedure requires.
 
-2. LI et al. (2026), doi:10.1002/bit.70417. El script 31 usaba "dia + pH +
-   cambio diario de pH" en una logistica. Su algoritmo real es una REGLA, su
-   ecuacion (14): el interruptor es el primer instante en que la derivada del
-   pH suavizado supera un umbral,
+2. LI et al. (2026), doi:10.1002/bit.70417. Script 31 used "day + pH + daily
+   change of pH" in a logistic. Their real algorithm is a RULE, their equation
+   (14): the switch is the first instant at which the derivative of the smoothed
+   pH exceeds a threshold,
 
        t_switch = min { t : d f(pH)/dt >= 0.05 }
 
-   porque el consumo de lactato sube el pH. Aqui se reimplementa como regla:
-   primer dia en que la diferencia diaria del pH suavizado supera un umbral
-   ajustado SOLO con los pliegues de entrenamiento. Ellos leen pH en linea cada
-   30 s y lo suavizan con Savitzky-Golay quitando los picos de alimentacion;
-   aqui hay un pH al dia, asi que la derivada es una diferencia diaria y su
-   umbral de 0.05 no se puede transferir porque el pH esta normalizado.
+   because lactate consumption raises pH. Here it is reimplemented as a rule:
+   first day on which the daily difference of the smoothed pH exceeds a threshold
+   fitted ONLY with the training folds. They read online pH every 30 s and smooth
+   it with Savitzky-Golay removing the feeding spikes; here there is one pH per
+   day, so the derivative is a daily difference and their threshold of 0.05
+   cannot be transferred because pH is normalized.
 
-3. EL PESO DE LA METRICA. Heagerty y Zheng (2005), doi:10.1111/j.0006-341X.
-   2005.030814.x, definen el AUC incidente/dinamico como
+CAUSALITY. Both entries only see data up to the day being scored: the rates are
+backward differences and pH is smoothed with the previous days. An earlier
+version used np.gradient and a centred mean, which look at day t+1 and favoured
+both entries (detected in a later review).
+
+3. THE METRIC WEIGHT. Heagerty and Zheng (2005), doi:10.1111/j.0006-341X.
+   2005.030814.x, define the incident/dynamic AUC as
 
        AUC(t) = P(M_j > M_k | T_j = t, T_k > t)
 
-   que es exactamente el AUC dentro del dia de este trabajo: casos los que
-   tienen el evento ESE dia, controles los que siguen en riesgo. Pero ademas
-   demuestran cual es el peso que hace que el promedio temporal sea el indice
-   de concordancia:
+   which is exactly the within-day AUC of this work: cases are those that have
+   the event THAT day, controls those that remain at risk. But they also show
+   which weight makes the time average equal to the concordance index:
 
        w(t) = 2 f(t) S(t),   C_tau = integral AUC(t) w_tau(t) dt
 
-   El manuscrito promediaba con peso = eventos del dia, que es proporcional a
-   f(t) y le falta el factor S(t). Aqui se calculan los dos y se comparan, para
-   reportar el correcto.
+   The manuscript averaged with weight = events of the day, which is proportional
+   to f(t) and lacks the factor S(t). Here both are computed and compared, to
+   report the correct one.
 
-SALIDA
+OUTPUT
    outputs/tablas/33_benchmark_fiel.csv
    outputs/tablas/33_peso_metrica.csv
    outputs/tablas/33_quiebres_ben_yahia.csv
 
-Ejecutar:  python analysis/33_benchmark_fiel.py
+Run:  python analysis/33_benchmark_fiel.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -96,15 +99,15 @@ N_BOOT = 300
 DIA_MINIMO = 4
 N_SPLITS = 5
 N_REPS = 5
-SEP_MINIMA = 0.2       # |BP1 - BP2| > 0.2, la restriccion de Ben Yahia
-ALFA_F = 0.05          # prueba F al 95%, como ellos
+SEP_MINIMA = 0.2       # |BP1 - BP2| > 0.2, Ben Yahia's constraint
+ALFA_F = 0.05          # 95% F test, as they do
 
 
 # --------------------------------------------------------------- Ben Yahia
 def ajusta_segmentada(mu, r, bps):
-    """Ecuacion (9) de Ben Yahia: rectas unidas en los quiebres dados.
+    """Ben Yahia's equation (9): lines joined at the given breaks.
 
-    Devuelve (beta, sse, X). u_s = 1 si mu <= BP_s, que es su convencion.
+    Returns (beta, sse, X). u_s = 1 if mu <= BP_s, which is their convention.
     """
     cols = [np.ones_like(mu), mu]
     for bp in bps:
@@ -116,13 +119,13 @@ def ajusta_segmentada(mu, r, bps):
 
 
 def elige_quiebres(mu, r):
-    """Numero y valor de los quiebres: rejilla + prueba F, hasta dos."""
+    """Number and value of the breaks: grid + F test, up to two."""
     qs = np.quantile(mu, np.linspace(0.1, 0.9, 25))
     n = len(mu)
     beta0, sse0, X0 = ajusta_segmentada(mu, r, [])
     mejor = {"bps": [], "beta": beta0, "sse": sse0, "p": X0.shape[1]}
 
-    # un quiebre
+    # one break
     cand1 = None
     for bp in qs:
         b, s, X = ajusta_segmentada(mu, r, [bp])
@@ -136,7 +139,7 @@ def elige_quiebres(mu, r):
         return mejor
     mejor = cand1
 
-    # dos quiebres, con su separacion minima
+    # two breaks, with their minimum separation
     cand2 = None
     for i, bp1 in enumerate(qs):
         for bp2 in qs[i + 1:]:
@@ -153,7 +156,7 @@ def elige_quiebres(mu, r):
 
 
 def prueba_f(reducido, completo, n):
-    """F de anidamiento al 95%, como en su seccion de estimacion."""
+    """95% nesting F, as in their estimation section."""
     dfn = completo["p"] - reducido["p"]
     dfd = n - completo["p"]
     if dfn <= 0 or dfd <= 0 or completo["sse"] <= 0:
@@ -167,19 +170,33 @@ def predice_segmentada(modelo, mu):
     return X @ modelo["beta"]
 
 
-# ------------------------------------------------------------------- datos
+# ------------------------------------------------------------------- data
+def diferencia_hacia_atras(v, d):
+    """(v_t - v_{t-1}) / (d_t - d_{t-1}): uses only day t and the previous one.
+
+    A centred difference (np.gradient) would use day t+1, which does not yet exist
+    when day t is scored: it is information from the future.
+    """
+    return np.concatenate([[np.nan], np.diff(v) / np.diff(d)])
+
+
+def suaviza_hacia_atras(s):
+    """Moving average of days t-2, t-1 and t (never t+1)."""
+    return s.rolling(3, min_periods=1).mean()
+
+
 def arma_mu_y_q(raw_l, pp):
-    """mu' y q por cultivo y dia, alineados con el formato persona-periodo."""
+    """mu' and q per culture and day, aligned with the person-period format."""
     mu, q = {}, {}
     for cult, g in raw_l.sort_values("day").groupby("cult"):
         d = g["day"].to_numpy(float)
         X = g["VCD"].to_numpy(float)
         L = g["[Lactate]"].to_numpy(float)
         with np.errstate(divide="ignore", invalid="ignore"):
-            dX = np.gradient(X, d)
-            m = dX / X                       # proxy de mu, ver el encabezado
-            dL = np.gradient(L, d)
-            qq = dL / X                      # tasa especifica de lactato
+            dX = diferencia_hacia_atras(X, d)
+            m = dX / X                       # proxy of mu, see the header
+            dL = diferencia_hacia_atras(L, d)
+            qq = dL / X                      # specific lactate rate
         for dd, a, b in zip(d, m, qq):
             mu[(cult, int(dd))] = a
             q[(cult, int(dd))] = b
@@ -199,7 +216,7 @@ def pliegues(pp):
 
 
 def fuera_de_fold_ben_yahia(pp):
-    """Riesgo = -q predicho por la segmentada ajustada SOLO en entrenamiento."""
+    """Risk = -q predicted by the segmented fit trained ONLY on training."""
     acum = np.zeros(len(pp))
     veces = np.zeros(len(pp))
     quiebres = []
@@ -215,7 +232,7 @@ def fuera_de_fold_ben_yahia(pp):
         mu_te = pp.iloc[te]["mu"].to_numpy()
         pred = np.where(np.isfinite(mu_te), predice_segmentada(modelo, np.nan_to_num(mu_te)), np.nan)
         ok = np.isfinite(pred)
-        acum[te[ok]] += -pred[ok]      # q predicho mas negativo = mas riesgo
+        acum[te[ok]] += -pred[ok]      # more negative predicted q = more risk
         veces[te[ok]] += 1
     with np.errstate(invalid="ignore"):
         p = acum / veces
@@ -224,15 +241,14 @@ def fuera_de_fold_ben_yahia(pp):
 
 
 def fuera_de_fold_li(pp):
-    """Regla de Li: primer dia con diferencia diaria de pH suavizado >= umbral.
+    """Li's rule: first day with daily difference of smoothed pH >= threshold.
 
-    El umbral se elige en entrenamiento maximizando el AUC dentro del dia, que
-    es lo que ellos hacen ("the threshold is an estimation based on the
-    training runs").
+    The threshold is chosen on training by maximizing the within-day AUC, which is
+    what they do ("the threshold is an estimation based on the training runs").
     """
     pp = pp.sort_values(["cult", "dia"]).copy()
     pp["dph_s"] = (pp.groupby("cult")["ph"]
-                     .transform(lambda s: s.rolling(3, center=True, min_periods=1).mean())
+                     .transform(suaviza_hacia_atras)
                      .groupby(pp["cult"]).diff())
     rejilla = np.nanquantile(pp["dph_s"], np.linspace(0.5, 0.98, 25))
     acum = np.zeros(len(pp)); veces = np.zeros(len(pp))
@@ -259,12 +275,12 @@ def fuera_de_fold_li(pp):
     return np.nan_to_num(p), float(np.median(umbrales)) if umbrales else np.nan
 
 
-# ----------------------------------------------- el peso de Heagerty y Zheng
+# ----------------------------------------------- the Heagerty and Zheng weight
 def auc_dentro_del_dia_pesado(pp, p, peso):
-    """Promedio del AUC(t) con peso = eventos del dia o w(t) = 2 f(t) S(t)."""
+    """Average of AUC(t) with weight = events of the day or w(t) = 2 f(t) S(t)."""
     d = pp.assign(p=p)
     total = pp["cult"].nunique()
-    # f(t) y S(t) empiricas sobre el conjunto en riesgo de cada dia
+    # empirical f(t) and S(t) on the risk set of each day
     filas = []
     for dia, g in d.groupby("dia"):
         if g["y"].nunique() < 2:
@@ -276,7 +292,7 @@ def auc_dentro_del_dia_pesado(pp, p, peso):
     if peso == "eventos":
         w = t["eventos"].to_numpy(float)
     else:
-        # f(t) = eventos del dia / cultivos; S(t) = en riesgo / cultivos
+        # f(t) = events of the day / cultures; S(t) = at risk / cultures
         f_t = t["eventos"].to_numpy(float) / total
         s_t = t["en_riesgo"].to_numpy(float) / total
         w = 2.0 * f_t * s_t
@@ -302,8 +318,8 @@ def main() -> None:
     y = pp["y"].to_numpy()
     pp4 = pp[tarde].reset_index(drop=True)
 
-    # versiones ajustadas con TODOS los datos, para medir el sesgo de
-    # estratificacion igual que en el script 31
+    # versions fitted with ALL the data, to measure the stratification bias the
+    # same way as in script 31
     m_all = np.isfinite(pp["mu"]) & np.isfinite(pp["q"])
     modelo_all = elige_quiebres(pp.loc[m_all, "mu"].to_numpy(), pp.loc[m_all, "q"].to_numpy())
     mu_all = np.nan_to_num(pp["mu"].to_numpy())
@@ -312,7 +328,7 @@ def main() -> None:
 
     ppo = pp.sort_values(["cult", "dia"]).copy()
     ppo["dph_s"] = (ppo.groupby("cult")["ph"]
-                      .transform(lambda s: s.rolling(3, center=True, min_periods=1).mean())
+                      .transform(suaviza_hacia_atras)
                       .groupby(ppo["cult"]).diff())
     rej = np.nanquantile(ppo["dph_s"], np.linspace(0.5, 0.98, 25))
     mejor_u, mejor_a = rej[0], -np.inf
@@ -372,19 +388,19 @@ def main() -> None:
                       "diferencia": a_hz - a_ev})
     pesos = pd.DataFrame(pesos)
 
-    print(f"{len(pp)} filas, {pp['cult'].nunique()} cultivos, {int(y.sum())} eventos")
-    print(f"umbral de la regla de Li, mediana de los pliegues: {umbral_li:.5f}\n")
-    print("=== Entradas fieles bajo el mismo protocolo (dias >= 4) ===")
+    print(f"{len(pp)} rows, {pp['cult'].nunique()} cultures, {int(y.sum())} events")
+    print(f"threshold of Li's rule, median of the folds: {umbral_li:.5f}\n")
+    print("=== Faithful entries under the same protocol (days >= 4) ===")
     print(res.round(4).to_string(index=False))
-    print("\n=== Quiebres de Ben Yahia estimados en los pliegues de entrenamiento ===")
+    print("\n=== Ben Yahia breaks estimated on the training folds ===")
     print(quiebres.describe().round(4).to_string())
-    print("\n=== El peso del promedio del AUC dentro del dia ===")
+    print("\n=== The weight of the within-day AUC average ===")
     print(pesos.round(4).to_string(index=False))
 
     res.round(5).to_csv(TABLAS / "33_benchmark_fiel.csv", index=False)
     pesos.round(5).to_csv(TABLAS / "33_peso_metrica.csv", index=False)
     quiebres.round(5).to_csv(TABLAS / "33_quiebres_ben_yahia.csv", index=False)
-    print(f"\nEscrito en {TABLAS}/33_*.csv")
+    print(f"\nWritten to {TABLAS}/33_*.csv")
 
 
 if __name__ == "__main__":

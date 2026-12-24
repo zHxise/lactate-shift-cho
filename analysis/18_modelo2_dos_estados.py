@@ -1,60 +1,58 @@
-"""
-18 - Estructura 2: dos estados (produccion / consumo) con transicion predicha.
+"""18 - Structure 2: two states (production / consumption) with a predicted transition.
 
-Version simple de la estructura recomendada en la propuesta de modelos (tarea
-3 de la propuesta). Une los dos analisis que ya funcionaban:
-- el modelo de riesgo diario (scripts 12 y 15) da, cada dia, la probabilidad
-  de que el cultivo ya haya pasado a consumir lactato;
-- el balance de lactato del script 17 da cuanto se produce y se consume.
+Simple version of the structure recommended in the model proposal. It joins the
+two analyses that already worked:
+- the daily risk model (scripts 12 and 15) gives, each day, the probability that
+  the culture has already started consuming lactate;
+- the lactate balance of script 17 gives how much is produced and consumed.
 
     dL + d*L = (1 - F) * [alfa*dX+ + a_p*dX+*pH' + a_c*dX+*pCO2' + beta*I]  -  F * k*L*I
 
-    F = fraccion del cultivo en estado de consumo.
-        Al AJUSTAR (cultivos de entrenamiento): F observado (0 antes del
-        shift de la etiqueta, 1 despues).
-        Al EVALUAR (cultivos de prueba): F PREDICHO por el modelo de riesgo
-        entrenado sin esos cultivos: F_t = 1 - prod_{s<=t} (1 - h_s),
-        la probabilidad acumulada de que el shift ya haya ocurrido.
+    F = fraction of the culture in the consumption state.
+        When FITTING (training cultures): observed F (0 before the label's
+        shift, 1 after).
+        When EVALUATING (test cultures): F PREDICTED by the risk model trained
+        without those cultures: F_t = 1 - prod_{s<=t} (1 - h_s), the cumulative
+        probability that the shift has already occurred.
 
-Diferencia con la estructura 1: ahi el consumo esta SIEMPRE activo y el
-shift sale solo cuando el crecimiento se frena; aqui el consumo se "enciende"
-segun las condiciones del cultivo (VCD, pH, pCO2, etc. del modelo de riesgo).
+Difference with structure 1: there consumption is ALWAYS active and the shift
+comes out on its own when growth slows; here consumption is "switched on"
+according to the culture's conditions (VCD, pH, pCO2, etc. of the risk model).
 
-Variante "oraculo": F observado tambien en prueba. No es un modelo usable
-(usa la etiqueta). Muestra cuanto ganaria la estructura 2 si el interruptor
-se predijera perfecto. No es un techo estricto: con alfa por cultivo otros
-modelos pueden quedar por debajo.
+"Oracle" variant: observed F also in test. It is not a usable model (it uses the
+label). It shows how much structure 2 would gain if the switch were predicted
+perfectly. It is not a strict ceiling: with alfa per culture other models may
+fall below it.
 
-Regla de decision fijada ANTES de correr (de la propuesta de modelos):
-la estructura 2 se prefiere a la 1 solo si
-  (a) el IC pareado de la diferencia de RMSE a 2 dias (M2 - M1) es < 0, y
-  (b) acierta mas dias del shift a +-1 dia.
+Decision rule fixed BEFORE running (from the model proposal):
+structure 2 is preferred to 1 only if
+  (a) the paired CI of the 2-day RMSE difference (M2 - M1) is < 0, and
+  (b) it gets more shift days right within ±1 day.
 
-Modo explicativo, igual que el script 17: se usa la VCD medida y las
-variables del modelo de riesgo del dia t; no es un pronostico puro de la
-biomasa.
+Explanatory mode, as in script 17: the measured VCD and the risk-model variables
+of day t are used; it is not a pure forecast of biomass.
 
-Prueba de "donde actua el pH": se repite quitando el pH de la cinetica
-(solo en el interruptor) y quitandolo del interruptor (solo en la cinetica).
+Test of "where pH acts": repeated removing pH from the kinetics (only in the
+switch) and removing it from the switch (only in the kinetics).
 
-Correcciones de la auditoria:
-- lambda (cuanto se encoge la alfa de cada cultivo) se calculaba con la
-  matriz del modelo 1 y los parametros del modelo 2. Ahora usa la matriz del
-  modelo 2 con F observado en los cultivos de entrenamiento.
-- En el error "a 2 dias", el segundo paso usaba F del dia t+1, calculado con
-  mediciones del dia t+1 (futuro respecto al origen t). Se agrega la version
-  con esas mediciones congeladas en el dia t (rmse2_congelado). Las dos
-  versiones usan la VCD observada: es una RECONSTRUCCION explicativa a 2
-  dias, no un pronostico.
-- El acierto del dia del shift cuenta como fallo a los cultivos donde el
-  modelo no simula shift (antes solo se contaban los detectados), y se
-  compara contra dos referencias: el dia mediano de entrenamiento (constante)
-  y el riesgo solo (primer dia con F >= 0.5, sin cinetica).
-- Se repite todo sobre la serie completa (sin cortar en el declive de la VCD).
+Corrections after the review of this structure:
+- lambda (how much each culture's alfa is shrunk) was computed with the matrix
+  of model 1 and the parameters of model 2. It now uses the model 2 matrix with
+  observed F in the training cultures.
+- In the "2-day" error, the second step used F of day t+1, computed with
+  measurements of day t+1 (future with respect to origin t). The version with
+  those measurements frozen at day t (rmse2_congelado) is added. Both versions
+  use the observed VCD: it is an explanatory 2-day RECONSTRUCTION, not a
+  forecast.
+- The shift-day hit counts as a miss the cultures where the model simulates no
+  shift (before, only detected ones were counted), and it is compared with two
+  references: the median training day (constant) and the risk alone (first day
+  with F >= 0.5, without kinetics).
+- Everything is repeated on the full series (without cutting at VCD decline).
 
-Ejecutar:  python analysis/18_modelo2_dos_estados.py
+Run:  python analysis/18_modelo2_dos_estados.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import warnings
@@ -72,7 +70,7 @@ est = import_module("12_estado_celular")
 c15 = import_module("15_correcciones_auditoria")
 m1 = import_module("17_modelo1_crecimiento")
 SEED = 0
-D = 0.0  # dilucion principal; el script 17 mostro que 0-3% no cambia conclusiones
+D = 0.0  # main dilution; script 17 showed that 0-3% does not change conclusions
 
 
 def matriz2(s, F, mu, sd, ph_en_cinetica=True):
@@ -92,7 +90,7 @@ def f_obs(s, et_c):
 
 
 def ajustar2(S, cultivos, et, mu, sd, ph_cin):
-    """Alfa propia por cultivo de entrenamiento (efectos fijos; ver m1.ajustar_ef)."""
+    """Own alfa per training culture (fixed effects; see m1.ajustar_ef)."""
     bloques = [matriz2(S[c], f_obs(S[c], et.loc[c]), mu, sd, ph_cin) for c in cultivos]
     return m1.ajustar_ef(bloques, [0, 0, -np.inf, -np.inf])[0]
 
@@ -121,12 +119,12 @@ def simular2(s, F, p, alfa, mu, sd, ph_cin, i0=0, n=None):
 
 
 def riesgo_predicho(pp_todos, pp_tr, cols, cultivos_te, congelar=False):
-    """F_t para los cultivos de prueba con el modelo de riesgo entrenado sin ellos.
+    """F_t for the test cultures with the risk model trained without them.
 
-    congelar=True devuelve ademas Fz: el F del dia t calculado con las
-    mediciones del dia t-1 (el dia, la temperatura programada y el riesgo
-    acumulado hasta t-1 si se conocen). Sirve para el paso t -> t+1 de un
-    pronostico hecho desde t-1 sin usar mediciones futuras.
+    congelar=True also returns Fz: the F of day t computed with the measurements of
+    day t-1 (the day, the scheduled temperature and the cumulative risk up to t-1
+    are known). It serves for the step t -> t+1 of a forecast made from t-1 without
+    using future measurements.
     """
     m = c15.modelo_robusto().fit(pp_tr[cols], pp_tr["y"])
     te = pp_todos[pp_todos["cult"].isin(cultivos_te)].sort_values(["cult", "dia"]).copy()
@@ -147,7 +145,7 @@ def riesgo_predicho(pp_todos, pp_tr, cols, cultivos_te, congelar=False):
 
 
 def lambda_pooling2(S, cultivos, et, p, mu, sd, ph_cin):
-    """Bayes empirico para la alfa de cada cultivo con la matriz del modelo 2 (F observado)."""
+    """Empirical Bayes for each culture's alfa with the model 2 matrix (observed F)."""
     est_a, se2, res = [], [], []
     for c in cultivos:
         A, y = matriz2(S[c], f_obs(S[c], et.loc[c]), mu, sd, ph_cin)
@@ -180,12 +178,12 @@ def correr(S, pp, pp_ciego, et, cols_riesgo, ph_cin, etiqueta):
         p = ajustar2(S, tr, et, mu, sd, ph_cin)
         lam = lambda_pooling2(S, tr, et, p, mu, sd, ph_cin)
         Fp, Fz = riesgo_predicho(pp_ciego, pp[pp["cult"].isin(tr)], cols_riesgo, te, congelar=True)
-        # para el pronostico verdadero a 2 dias: modelo 1 y referencia de incremento medio
+        # for the true 2-day forecast: model 1 and mean-increment reference
         p1 = m1.ajustar(S, tr, D, mu, sd)[0]
         lam1 = m1.lambda_pooling(S, tr, p1, D, mu, sd)
         inc2 = pd.concat([S[c]["L"].diff(2).shift(-2) for c in tr], axis=1).mean(axis=1)
         et_tr = et.loc[[c for c in tr if c in et.index]]
-        dia_const = float(et_tr.loc[et_tr["evento"], "dia"].median())  # referencia: dia mediano de entrenamiento
+        dia_const = float(et_tr.loc[et_tr["evento"], "dia"].median())  # reference: median training day
         for c in te:
             s = S[c]
             obs = s["L"].to_numpy()
@@ -201,17 +199,17 @@ def correr(S, pp, pp_ciego, et, cols_riesgo, ph_cin, etiqueta):
                 res[f"rmse2_{nombre}"] = float(np.sqrt(np.nanmean(np.square(e2)))) if e2 else np.nan
                 res[f"shift_{nombre}"] = m1.dia_shift_sim(s, sim)
                 if nombre == "pred":
-                    # mismo pronostico, pero el segundo paso usa F_{t+1} sin mediciones de t+1
+                    # same forecast, but the second step uses F_{t+1} without measurements of t+1
                     e2z = []
                     for i in range(len(obs) - 2):
                         Fi = F.copy()
                         Fi[i + 1] = F_z[i + 1]
                         e2z.append(simular2(s, Fi, p, a, mu, sd, ph_cin, i0=i, n=2)[i + 2] - obs[i + 2])
                     res["rmse2_congelado"] = float(np.sqrt(np.nanmean(np.square(e2z)))) if e2z else np.nan
-                    # PRONOSTICO VERDADERO a 2 dias desde los dias >= 4: la VCD de t+1 y t+2
-                    # no se conoce; se extrapola en linea recta con los dias t-1 y t. El
-                    # interruptor usa F congelado. Se compara con M1 (misma VCD extrapolada)
-                    # y con "lactato de hoy + incremento medio de entrenamiento".
+                    # TRUE 2-day FORECAST from days >= 4: VCD of t+1 and t+2 is unknown; it is
+                    # extrapolated in a straight line with days t-1 and t. The switch uses frozen F.
+                    # It is compared with M1 (same extrapolated VCD) and with "today's lactate + mean
+                    # training increment".
                     a1 = m1.alfa_condicionada(s, p1, D, mu, sd, lam1)
                     X = s["X"].to_numpy()
                     ep_m2, ep_m1, ep_b, ep_obs = [], [], [], []
@@ -238,11 +236,11 @@ def correr(S, pp, pp_ciego, et, cols_riesgo, ph_cin, etiqueta):
 
 
 def tabla_tiempo(lab, dias):
-    """Acierto del dia del shift sobre TODOS los cultivos con shift en la ventana.
+    """Shift-day hits over ALL cultures with a shift in the window.
 
-    lab: dia de la etiqueta (NaN si no hay shift en la ventana).
-    dias: {nombre: serie con el dia predicho o simulado (NaN = no lo detecto)}.
-    Un cultivo sin shift simulado cuenta como fallo en "exacto" y "a +-1".
+    lab: label day (NaN if there is no shift in the window).
+    dias: {name: series with the predicted or simulated day (NaN = not detected)}.
+    A culture without a simulated shift counts as a miss in "exact" and "within ±1".
     """
     ok = lab.notna()
     filas, por_dia = [], []
@@ -266,7 +264,7 @@ def main() -> None:
 
     pp = est.persona_periodo(raw_l, et, adelanto=1)
     ciego = et.copy(); ciego["evento"] = False; ciego["tiempo"] = ciego["ultimo_dia"]
-    pp_ciego = est.persona_periodo(raw_l, ciego, adelanto=1)  # todas las filas, sin cortar en el evento
+    pp_ciego = est.persona_periodo(raw_l, ciego, adelanto=1)  # all rows, without cutting at the event
     dia = [f"d{k}" for k in range(3, 12)] + ["d12p"]
     m3 = dia + ["temperatura", "bajo_T_hoy", "baja_T_manana"] + list(est.MEDICIONES.values()) + ["dvcd"]
     m3_sin_ph = [c for c in m3 if c != "ph"]
@@ -277,12 +275,12 @@ def main() -> None:
     base = correr(S, pp, pp_ciego, et, m3, True, "M2")
     v_solo_interruptor = correr(S, pp, pp_ciego, et, m3, False, "pHinterruptor")
     v_solo_cinetica = correr(S, pp, pp_ciego, et, m3_sin_ph, True, "pHcinetica")
-    # control negativo: el interruptor se alimenta con un riesgo que solo conoce el dia.
-    # Si M2 ganara igual con esto, la ventaja vendria de la forma de dos estados y no
-    # de las mediciones del cultivo.
+    # negative control: the switch is fed with a risk that only knows the day. If M2
+    # won just as much with this, the advantage would come from the two-state form and
+    # not from the culture measurements.
     v_solo_dia = correr(S, pp, pp_ciego, et, dia, True, "solodia")
-    # pH, pCO2 y osmolalidad cambian dia a dia junto con el lactato (posible control
-    # de pH): si M2 dependiera de ellos, estaria usando el lactato por la puerta de atras
+    # pH, pCO2 and osmolality change day by day together with lactate (possible pH
+    # control): if M2 depended on them, it would be using lactate through the back door
     v_sin_proxies = correr(S, pp, pp_ciego, et, m3_sin_proxies, True, "sinproxies")
     t = (m1_ev.join(base).join(v_solo_interruptor).join(v_solo_cinetica).join(v_solo_dia)
          .join(v_sin_proxies))
@@ -292,7 +290,7 @@ def main() -> None:
     n_lab = int(lab.notna().sum())
 
     def acierto(col):
-        """+-1 dia sobre todos los cultivos con shift en la ventana (no detectado = fallo)."""
+        """±1 day over all cultures with a shift in the window (not detected = miss)."""
         ok = lab.notna()
         return float((np.abs(t.loc[ok, col] - lab[ok]) <= 1).sum() / ok.sum())
 
@@ -330,12 +328,12 @@ def main() -> None:
     res.round(4).to_csv(TABLAS / "modelo2_resumen.csv", index=False)
     pd.set_option("display.width", 250)
     print(res.round(4).to_string(index=False))
-    print(f"\nM1 vs perfil promedio (perfil): {dif_pp:+.4f} [{ic_pp[0]:+.4f}, {ic_pp[1]:+.4f}]")
+    print(f"\nM1 vs average profile (profile): {dif_pp:+.4f} [{ic_pp[0]:+.4f}, {ic_pp[1]:+.4f}]")
     g = res.iloc[2]
-    print(f"Regla de decision: (a) IC de la diferencia a 2 dias < 0: {g['ic_alto'] < 0} | "
-          f"(b) mas aciertos del shift que M1: {g['shift_pm1'] > res.iloc[0]['shift_pm1']}")
+    print(f"Decision rule: (a) CI of the 2-day difference < 0: {g['ic_alto'] < 0} | "
+          f"(b) more shift hits than M1: {g['shift_pm1'] > res.iloc[0]['shift_pm1']}")
 
-    # ---------------- pronostico verdadero a 2 dias (VCD extrapolada, origenes >= dia 4)
+    # ---------------- true 2-day forecast (extrapolated VCD, origins >= day 4)
     pr = []
     for nombre, col in (("incremento medio de entrenamiento", "M2_pron2_base"),
                         ("M1, VCD extrapolada", "M2_pron2_M1"),
@@ -346,10 +344,10 @@ def main() -> None:
                    "ic_bajo": ic[0], "ic_alto": ic[1], "cultivos": int(t[col].notna().sum())})
     pr = pd.DataFrame(pr)
     pr.round(4).to_csv(TABLAS / "modelo2_pronostico_2dias.csv", index=False)
-    print("\nPronostico a 2 dias sin VCD futura (origenes >= dia 4):")
+    print("\n2-day forecast without future VCD (origins >= day 4):")
     print(pr.round(4).to_string(index=False))
 
-    # ---------------- acierto del dia del shift contra referencias simples
+    # ---------------- shift-day hits against simple references
     tiempo, por_dia = tabla_tiempo(lab, {
         "dia mediano de entrenamiento (constante)": t["M2_dia_const"],
         "riesgo solo (primer dia con F >= 0.5)": t["M2_dia_riesgo"],
@@ -361,9 +359,9 @@ def main() -> None:
     por_dia.round(4).to_csv(TABLAS / "modelo2_tiempo_por_dia.csv", index=False)
     print("\n" + tiempo.round(3).to_string(index=False))
     coincide = (t["M2_shift_pred"] == t["M2_dia_riesgo"])[lab.notna()].mean()
-    print(f"M2 simula el shift el mismo dia que marca el riesgo solo en {coincide:.0%} de los cultivos")
+    print(f"M2 simulates the shift on the same day the risk alone marks in {coincide:.0%} of cultures")
 
-    # ---------------- serie completa (sin cortar en el declive de la VCD)
+    # ---------------- full series (without cutting at VCD decline)
     Sc = m1.series(raw_l, et, None)
     m1c, _ = m1.evaluar(Sc, et, D)
     m2c = correr(Sc, pp, pp_ciego, et, m3, True, "M2")
@@ -379,7 +377,7 @@ def main() -> None:
                         "dif_2dias_vs_promedio": d2, "ic_2dias_bajo": i2[0], "ic_2dias_alto": i2[1]})
     comp = pd.DataFrame(filas_c)
     comp.round(4).to_csv(TABLAS / "modelo2_serie_completa.csv", index=False)
-    print("\nSerie completa (incluye el declive y la re-produccion tardia):")
+    print("\nFull series (includes decline and late re-production):")
     print(comp.round(4).to_string(index=False))
 
 

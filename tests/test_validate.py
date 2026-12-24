@@ -1,4 +1,4 @@
-"""Tests de los controles de validacion."""
+"""Tests of the validation controls."""
 
 import numpy as np
 import pandas as pd
@@ -7,7 +7,7 @@ from lactateshift.validate import leave_one_group_out, permutation_test
 
 
 def test_p_valor_nunca_es_cero():
-    """Con n barajadas, el menor p-valor posible es 1/(n+1), no 0."""
+    """With n shuffles, the smallest possible p-value is 1/(n+1), not 0."""
     y = pd.Series(np.arange(20.0))
     res = permutation_test(lambda yy: 0.0 if yy.equals(y) else 1.0, y,
                            n_permutations=49, seed=0)

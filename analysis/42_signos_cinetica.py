@@ -1,39 +1,41 @@
-"""
-42 - Los signos de alfa y beta: que parte viene de los datos y que parte del limite.
+"""42 - The signs of alfa and beta: what part comes from the data and what part from
+     the constraint.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-El revisor mecanistico de la ronda 8 senalo que la seccion 3.8 concluye que la
-produccion antes del shift es casi toda proporcional al crecimiento porque beta
-sale 0, pero ese ajuste PROHIBE beta < 0. En cinetico_parametros.csv, sin ese
-limite, beta sale negativa en 60 de 100 cultivos y alfa en 9.
+Section 3.8 concludes that production before the shift is almost all proportional
+to growth because beta comes out 0, but that fit FORBIDS beta < 0, and there is
+room for an objection there. In cinetico_parametros.csv, without that
+constraint, beta comes out negative in 60 of 100 cultures and alfa in 9.
 
-Dos cosas que hay que separar:
-- Ese CSV es del script 14, que es otro modelo: sin pH ni pCO2, con el cambio de
-  VCD con signo y sobre la serie completa. No es la ecuacion (3).
-- La objecion de fondo no depende de eso. Aqui se quita el limite en la propia
-  ecuacion (3), con los mismos datos y la misma ventana.
+Two things to separate:
+- That CSV is from script 14, which is another model: without pH or pCO2, with
+  the signed change of VCD and on the full series. It is not equation (3).
+- The underlying objection does not depend on that. Here the constraint is
+  removed in equation (3) itself, with the same data and the same window.
 
-A. Ecuacion (3) con los limites publicados, soltando solo beta, y soltando alfa y
-   beta (k sigue >= 0, como en el script 14), con IC por bootstrap de cultivos.
-   alfa es la produccion por crecimiento con pH y pCO2 en su media, asi que una
-   alfa negativa sola no prueba un signo imposible: tambien se cuenta el
-   coeficiente completo, alfa + ap pH' + ac pCO2', promediado antes del shift.
-B. La misma produccion cultivo por cultivo, solo con los intervalos anteriores al
-   shift y con ap y ac fijos en el valor comun. Cuantas alfas y betas negativas
-   hay, y cuantas se distinguen de cero con esos pocos puntos.
-C. Si el limite cambia las Tablas 6 y 7.
+A. Equation (3) with the published constraints, releasing only beta, and
+   releasing alfa and beta (k stays >= 0, as in script 14), with CI by bootstrap
+   of cultures. alfa is growth-linked production with pH and pCO2 at their mean,
+   so a negative alfa alone does not prove an impossible sign: the full
+   coefficient, alfa + ap pH' + ac pCO2', averaged before the shift, is also
+   counted.
+B. The same production culture by culture, only with the intervals before the
+   shift and with ap and ac fixed at the common value. How many negative alfas
+   and betas there are, and how many can be told apart from zero with those few
+   points.
+C. Whether the constraint changes Tables 6 and 7.
 
-Analisis POST HOC de verificacion. El modelo publicado no cambia.
+POST HOC verification analysis. The published model does not change.
 
-SALIDA
+OUTPUT
    outputs/tablas/42_signos_ajuste_comun.csv
    outputs/tablas/42_signos_por_cultivo.csv
    outputs/tablas/42_limite_en_tablas_6_y_7.csv
 
-Ejecutar:  python analysis/42_signos_cinetica.py
+Run:  python analysis/42_signos_cinetica.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -62,9 +64,9 @@ PARAMETROS = ["alfa", "beta", "k", "ap", "ac"]
 
 
 def efectos_fijos(bloques, alfa_libre, beta_libre):
-    """Como m1.ajustar_ef, pero permite soltar los limites de alfa y de beta.
+    """Like m1.ajustar_ef, but allows releasing the constraints of alfa and beta.
 
-    Devuelve los parametros (alfa media primero) y las alfas de cada cultivo.
+    Returns the parameters (mean alfa first) and the alfas of each culture.
     """
     bl = []
     for A, y in bloques:
@@ -104,7 +106,7 @@ def main() -> None:
     for nombre, libre in AJUSTES.items():
         p, alfas = efectos_fijos([B[c] for c in cult], *libre)
         puntual[nombre] = p
-        # coeficiente completo del crecimiento, promediado con peso dX+ antes del shift
+        # full growth coefficient, averaged with weight dX+ before the shift
         completo = np.array([a_i + (p[3] * M[:, 3].sum() + p[4] * M[:, 4].sum()) / M[:, 0].sum()
                              if M[:, 0].sum() > 0 else np.nan for a_i, (M, _) in zip(alfas, B.values())])
         rng = np.random.default_rng(SEED)
@@ -117,10 +119,10 @@ def main() -> None:
                           "alfas_en_cero_o_menos": int((alfas[np.isfinite(completo)] < 1e-6).sum()),
                           "coeficiente_completo_negativo": int((completo < 0).sum())})
     ref = m2.ajustar2(S, cult, et, mu, sd, True)
-    assert np.allclose(ref, puntual["con limites (publicado)"], atol=1e-4), "el control no reproduce el script 18"
+    assert np.allclose(ref, puntual["con limites (publicado)"], atol=1e-4), "the control does not reproduce script 18"
     A = pd.DataFrame(filas)
     A.round(5).to_csv(TABLAS / "42_signos_ajuste_comun.csv", index=False)
-    print("=== A. Ecuacion (3) con y sin limites ===")
+    print("=== A. Equation (3) with and without constraints ===")
     print(A.round(4).to_string(index=False))
 
     # ---------------------------------------------------------------- B
@@ -141,23 +143,23 @@ def main() -> None:
                       "beta_ic_bajo": b[1] - t * ee[1], "beta_ic_alto": b[1] + t * ee[1]})
     C = pd.DataFrame(filas)
     C.round(5).to_csv(TABLAS / "42_signos_por_cultivo.csv", index=False)
-    print(f"\n=== B. Por cultivo, antes del shift ({len(C)} cultivos, mediana de {C.intervalos.median():.0f} intervalos) ===")
+    print(f"\n=== B. By culture, before the shift ({len(C)} cultures, median of {C.intervalos.median():.0f} intervals) ===")
     for k in ("alfa", "beta"):
-        print(f"{k}: mediana {C[k].median():.3f}, negativa en {(C[k] < 0).sum()}, "
-              f"IC95 entero bajo 0 en {(C[k + '_ic_alto'] < 0).sum()}, entero sobre 0 en {(C[k + '_ic_bajo'] > 0).sum()}")
+        print(f"{k}: median {C[k].median():.3f}, negative in {(C[k] < 0).sum()}, "
+              f"whole 95% CI below 0 in {(C[k + '_ic_alto'] < 0).sum()}, whole above 0 in {(C[k + '_ic_bajo'] > 0).sum()}")
 
     # ---------------------------------------------------------------- C
     pp = est.persona_periodo(raw_l, et, adelanto=1)
     dia = [f"d{k}" for k in range(3, 12)] + ["d12p"]
     m3 = dia + ["temperatura", "bajo_T_hoy", "baja_T_manana"] + list(est.MEDICIONES.values()) + ["dvcd"]
-    # personas-periodo hasta el ultimo dia, sin usar cuando fue el shift (como en el script 40)
+    # person-periods up to the last day, without using when the shift was (as in script 40)
     et_ciego = et.copy(); et_ciego["evento"] = False; et_ciego["tiempo"] = et_ciego["ultimo_dia"]
     ciego = est.persona_periodo(raw_l, et_ciego, adelanto=1)
     original, res = m1.ajustar_ef, {}
     for nombre, libre in AJUSTES.items():
         if any(libre):
-            # se sueltan los limites del ajuste; la alfa de un cultivo NUEVO sigue acotada en 0
-            # (m2.alfa_cond2). El modelo 1 no interviene en estas columnas.
+            # the constraints of the fit are released; the alfa of a NEW culture stays bounded at 0
+            # (m2.alfa_cond2). Model 1 does not take part in these columns.
             m1.ajustar_ef = lambda bloques, lo, libre=libre: (efectos_fijos(bloques, *libre)[0], np.nan)
         res[nombre] = m2.correr(S, pp, ciego, et, m3, True, "M2")
     m1.ajustar_ef = original
@@ -173,7 +175,7 @@ def main() -> None:
                       "rmse": b["M2_pron2_M2"].mean(), "dif": d, "ic_bajo": ic[0], "ic_alto": ic[1]})
     D = pd.DataFrame(filas)
     D.round(5).to_csv(TABLAS / "42_limite_en_tablas_6_y_7.csv", index=False)
-    print("\n=== C. Efecto del limite en las Tablas 6 y 7 ===")
+    print("\n=== C. Effect of the constraint on Tables 6 and 7 ===")
     print(D.round(4).to_string(index=False))
 
 

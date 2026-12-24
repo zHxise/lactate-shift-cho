@@ -1,101 +1,99 @@
-# Validacion externa del detector: resultado
+# External validation of the detector: result
 
-Fecha: 2026-09-24. Protocolo: `PROTOCOLO.md` (commit `5f3dbb8`, fijado antes de
-buscar datos). Orden registrado en git: curvas (`cf33b53`) → detecciones
-(`f9ce4cb`) → respuestas y este resultado.
+Date: 2026-09-24. Protocol: `PROTOCOLO.md` (commit `5f3dbb8`, fixed before
+searching for data; English translation in `PROTOCOLO_EN.md`). Order recorded in
+git: curves (`cf33b53`) → detections (`f9ce4cb`) → answers and this result.
 
-## Resultado confirmatorio
+## Confirmatory result
 
-**7 de 9 aciertos (78%), IC 95% exacto 40-97%. No cumple el criterio fijado de
-antemano (80%).**
+**7 of 9 hits (78%), exact 95% CI 40-97%. It does not meet the criterion set in
+advance (80%).**
 
-| Articulo | Curva | Que declaran los autores | Detector | Acierto |
+| Paper | Curve | What the authors report | Detector | Hit |
 |---|---|---|---|---|
-| Lularevic 2019 | CY01 | maximo el dia 4 | dia 4 | si |
-| Lularevic 2019 | 3C12 | maximo el dia 5 | dia 5 | si |
-| Lularevic 2019 | R33A | maximo el dia 5 | dia 5 | si |
-| Lularevic 2019 | EB7 | maximo el dia 5 | dia 5 | si |
-| Becker 2019 | REF | sin shift (sube todo el cultivo) | sin shift | si |
-| Becker 2019 | COP | sin shift (sube todo el cultivo) | sin shift | si |
-| Yin 2025 | vvm baja | sin shift (acumula en fase estacionaria) | sin shift | si |
-| Becker 2019 | NOB | pasa a consumo entre los dias 6 y 10 | sin shift | **no** |
-| Yin 2025 | vvm alta | pasa a consumo en la fase de dias 7-14 | sin shift | **no** |
+| Lularevic 2019 | CY01 | maximum on day 4 | day 4 | yes |
+| Lularevic 2019 | 3C12 | maximum on day 5 | day 5 | yes |
+| Lularevic 2019 | R33A | maximum on day 5 | day 5 | yes |
+| Lularevic 2019 | EB7 | maximum on day 5 | day 5 | yes |
+| Becker 2019 | REF | no shift (rises throughout) | no shift | yes |
+| Becker 2019 | COP | no shift (rises throughout) | no shift | yes |
+| Yin 2025 | low vvm | no shift (accumulates in stationary phase) | no shift | yes |
+| Becker 2019 | NOB | switches to consumption between days 6 and 10 | no shift | **no** |
+| Yin 2025 | high vvm | switches to consumption in the days 7-14 phase | no shift | **no** |
 
-Las citas textuales y su ubicacion estan en `respuestas.csv`. **Verificadas**
-el 2026-09-24 por Braulio Rodriguez contra las paginas originales (Becker p. 5,
-Yin pp. 5-6, Lularevic p. 109): las siete frases aparecen tal cual y se
-refieren a las curvas asignadas. En la verificacion se agrego a las citas de
-Lularevic la frase anterior del mismo parrafo ("All four experiments showed a
-shift in lactate metabolism"), que hace explicito que el maximo es el shift;
-no cambia ningun dia ni resultado.
+The verbatim quotes and their location are in `respuestas.csv`. **Verified** on
+2026-09-24 by Braulio Rodriguez against the original pages (Becker p. 5, Yin
+pp. 5-6, Lularevic p. 109): the seven sentences appear as written and refer to the
+assigned curves. During verification, the previous sentence of the same paragraph
+("All four experiments showed a shift in lactate metabolism") was added to the
+Lularevic quotes, which makes explicit that the maximum is the shift; it changes
+no day and no result.
 
-Detalle menor: Lularevic escribe que los maximos del fed-batch van de 20 a
-42 mM, pero en su figura van de 19 a 38 mM (EB7, 3C12). El dia coincide; el
-rango de concentraciones del texto es aproximado.
+Minor detail: Lularevic writes that the fed-batch maxima range from 20 to 42 mM,
+but in the figure they range from 19 to 38 mM (EB7, 3C12). The day agrees; the
+concentration range in the text is approximate.
 
-## Por que fallo donde fallo
+## Why it failed where it failed
 
-Las dos curvas falladas son las unicas donde los autores declaran el
-**inicio del consumo** y la caida de concentracion es suave
-(`exploratorio.csv`, descriptivo):
+The two missed curves are the only ones where the authors report the **start of
+consumption** and the concentration drop is gentle (`exploratorio.csv`,
+descriptive):
 
-- Becker NOB: el lactato baja 19% del dia 5 al 10 (16% en la serie
-  suavizada) y despues vuelve a subir. Los autores detectan el consumo con
-  tasas especificas y balances de carbono, no con la concentracion: en
-  fed-batch la alimentacion puede sostener la concentracion aunque las celulas
-  consuman.
-- Yin vvm alta: baja 32% del dia 10 al 14, pero el cultivo termina a media
-  bajada y la media movil del ultimo dia solo promedia dos puntos, asi que en
-  la serie suavizada la caida queda en 25%. Los autores se apoyan tambien en
-  la tasa especifica de produccion de lactato de los dias 7-14 (su Fig. 2f),
-  que es negativa con vvm alta.
+- Becker NOB: lactate drops 19% from day 5 to 10 (16% in the smoothed series) and
+  then rises again. The authors detect consumption with specific rates and carbon
+  balances, not with concentration: in fed-batch, feeding can sustain the
+  concentration even though the cells are consuming.
+- Yin high vvm: it drops 32% from day 10 to 14, but the culture ends halfway
+  through the descent and the last day's moving average only averages two points,
+  so in the smoothed series the drop stays at 25%. The authors also rely on the
+  specific lactate production rate of days 7-14 (their Fig. 2f), which is negative
+  at high vvm.
 
-En las cuatro curvas donde los autores declaran el **maximo**, las caidas son
-de 53% a 100% (suavizadas) y el detector da el mismo dia exacto.
+In the four curves where the authors report the **maximum**, the drops are 53% to
+100% (smoothed) and the detector gives exactly the same day.
 
-Lectura: el detector es conservador. Marca en el dia correcto los shifts
-claros (caida de al menos 30%) y no marca los suaves. Es la definicion que se
-eligio para el caso de estudio, no un error de codigo, pero ahora hay
-evidencia externa de su costo. No se cambio ningun parametro.
+Reading: the detector is conservative. It marks clear shifts (a drop of at least
+30%) on the correct day and does not mark gentle ones. That is the definition
+chosen for the case study, not a code error, but there is now external evidence of
+its cost. No parameter was changed.
 
-## Exploratorio anunciado antes de detectar
+## Exploratory analysis announced before detecting
 
-Sin la curva de Yin vvm alta, cuya respuesta es una fase de 8 dias y no un
-dia: 7 de 8 (88%), IC 95% 47-100%. Se anuncio en `DIGITALIZACION.md` antes de
-correr el detector. No cambia el veredicto: el criterio confirmatorio se
-aplica a las 9 curvas, y el intervalo sigue siendo demasiado ancho para
-afirmar nada.
+Without the Yin high-vvm curve, whose answer is an 8-day phase and not a day: 7 of
+8 (88%), 95% CI 47-100%. It was announced in `DIGITALIZACION.md` before running
+the detector. It does not change the verdict: the confirmatory criterion applies
+to the 9 curves, and the interval is still too wide to claim anything.
 
-## Lo que este resultado no dice
+## What this result does not say
 
-- **Pocas curvas.** Con 9, el intervalo va de 40% a 97%. Ni un 9 de 9 habria
-  sido concluyente.
-- **No son 9 datos independientes.** Cuatro vienen de la misma tesis (misma
-  plataforma de proceso) y los cuatro aciertos de "maximo" son todos de ahi.
-- **La extraccion no fue ciega** (ver `DIGITALIZACION.md`, desviacion 1).
-- **Definiciones mezcladas.** "Maximo" e "inicio del consumo" no son el mismo
-  evento. El detector reporta el maximo.
-- **Solo valida el detector**, no el modelo predictivo del caso de estudio.
+- **Few curves.** With 9, the interval runs from 40% to 97%. Not even 9 of 9
+  would have been conclusive.
+- **They are not 9 independent data points.** Four come from the same thesis (same
+  process platform) and all four "maximum" hits are from it.
+- **The extraction was not blind** (see `DIGITALIZACION.md`, deviation 1).
+- **Mixed definitions.** "Maximum" and "start of consumption" are not the same
+  event. The detector reports the maximum.
+- **It validates only the detector**, not the predictive model of the case study.
 
-## Consecuencia para el caso de estudio
+## Consequence for the case study
 
-En el caso de estudio "shift" significa una caida de al menos 30%. Los 5
-cultivos censurados (sin shift) pueden incluir shifts suaves como los dos que
-aqui no se detectaron. El README lo agrega a las limitaciones.
+In the case study "shift" means a drop of at least 30%. The 5 censored cultures
+(no shift) may include gentle shifts like the two that were not detected here. The
+README adds this to the limitations.
 
-## Nota posterior (2026-10-04)
+## Later note (2026-10-04)
 
-Se editaron los docstrings y comentarios de `src/lactateshift/detect.py` para
-acortarlos. El codigo no cambio: el arbol sintactico del archivo, sin
-docstrings, es identico al de la version congelada. Como la huella SHA-256
-cubre el archivo completo, se actualizo en `comparar.py` (la original queda
-anotada ahi y en `PROTOCOLO.md`). Las detecciones no cambian.
+The docstrings and comments of `src/lactateshift/detect.py` were edited to shorten
+them. The code did not change: the syntax tree of the file, without docstrings, is
+identical to that of the frozen version. Since the SHA-256 covers the whole file,
+it was updated in `comparar.py` (the original is noted there and in
+`PROTOCOLO.md`). The detections do not change.
 
-## Reproducir
+## Reproduce
 
 ```bash
-pip install pymupdf                              # solo para digitalizar
-python validacion_externa/digitalizar.py         # PDF de fuentes/ -> curvas.csv
+pip install pymupdf                              # only for digitizing
+python validacion_externa/digitalizar.py         # PDFs in fuentes/ -> curvas.csv
 python validacion_externa/comparar.py detectar   # -> detecciones.csv
 python validacion_externa/comparar.py comparar   # + respuestas.csv -> resultado.csv
 python validacion_externa/exploratorio.py        # -> exploratorio.csv

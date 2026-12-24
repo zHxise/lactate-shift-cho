@@ -1,4 +1,4 @@
-"""Ejecuta los bloques de codigo Python del README."""
+"""Run the Python code blocks of the README."""
 
 import re
 from pathlib import Path

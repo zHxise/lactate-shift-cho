@@ -1,24 +1,23 @@
-"""
-03 - Variables predictoras de los dias 1-4.
+"""03 - Predictor variables of days 1-4.
 
-Una fila por cultivo, solo con informacion disponible al cerrar el dia 4.
+One row per culture, only with information available at the close of day 4.
 
-Seleccion de variables:
-- Nucleo: lactato, glucosa, VCD, amonio, pH y glutamato (al menos tres dias
-  medidos en 95 o mas de los 106 cultivos).
-- Glutamina y osmolalidad tienen menos cobertura (55 y 68 cultivos) y son las
-  mas imputadas, por eso van aparte.
-- Cocientes lactato/VCD y lactato/glucosa: lactato por celula y respecto al
-  sustrato.
-- No se usan la duracion, ECT ni las hojas Midpoint/Endpoint (se conocen
-  despues del dia 4). El volumen si, se conoce desde el inicio.
+Variable selection:
+- Core: lactate, glucose, VCD, ammonium, pH and glutamate (at least three days
+  measured in 95 or more of the 106 cultures).
+- Glutamine and osmolality have less coverage (55 and 68 cultures) and are the
+  most imputed, so they are kept apart.
+- Ratios lactate/VCD and lactate/glucose: lactate per cell and relative to the
+  substrate.
+- Duration, ECT and the Midpoint/Endpoint sheets are not used (they are known
+  after day 4). Volume is, as it is known from the start.
 
-Nota: los datos vienen normalizados 0-1 sobre los 106 cultivos, lo que es una
-fuga leve que no se puede deshacer.
+Note: the data come normalized 0-1 over the 106 cultures, a slight leak that
+cannot be undone.
 
-Ejecutar:  python analysis/03_features.py
+Run:  python analysis/03_features.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import pandas as pd
@@ -37,23 +36,23 @@ def main() -> None:
     tabla.to_csv(TABLAS / "features_d1_4.csv")
 
     mod = tabla[~tabla["excluir"]]
-    print("=== Matriz de variables ===")
-    print(f"cultivos: {len(tabla)} | de modelado: {len(mod)} | variables: {X.shape[1]}")
+    print("=== Variable matrix ===")
+    print(f"cultures: {len(tabla)} | for modelling: {len(mod)} | variables: {X.shape[1]}")
 
     falt = mod[X.columns].isna().mean().mul(100).round(1)
     falt = falt[falt > 0].sort_values(ascending=False)
-    print("\nvariables con celdas faltantes (se imputan dentro del fold, script 04):")
-    print(falt.to_string() if len(falt) else "  ninguna")
+    print("\nvariables with missing cells (imputed inside the fold, script 04):")
+    print(falt.to_string() if len(falt) else "  none")
 
-    # Solo exploratorio, no se usa para elegir variables (seria fuga).
+    # Exploratory only, not used to choose variables (that would be leakage).
     con_ev = mod[mod["evento"]]
     cors = (con_ev[X.columns].corrwith(con_ev["dia_evento"], method="spearman")
             .dropna().sort_values(key=abs, ascending=False))
     cors.to_csv(TABLAS / "correlaciones_exploratorias.csv", header=["spearman"])
-    print(f"\ncorrelacion de Spearman con el dia del evento (n={len(con_ev)}), top 10:")
+    print(f"\nSpearman correlation with the event day (n={len(con_ev)}), top 10:")
     print(cors.head(10).round(3).to_string())
-    print(f"\nCon n={len(con_ev)} y decenas de variables miradas a la vez, un |rho| "
-          "de ~0.20 es ruido. Solo cuentan las que sobrevivan a la validacion.")
+    print(f"\nWith n={len(con_ev)} and dozens of variables looked at at once, a |rho| "
+          "of ~0.20 is noise. Only those that survive validation count.")
 
 
 if __name__ == "__main__":

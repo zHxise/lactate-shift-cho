@@ -1,6 +1,6 @@
-"""Controles contra la fuga de informacion y el sobreajuste.
+"""Controls against information leakage and overfitting.
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 from __future__ import annotations
@@ -21,16 +21,16 @@ def permutation_test(
     seed: int = 0,
     lower_is_better: bool = True,
 ) -> dict:
-    """Compara un puntaje real contra su distribucion con la etiqueta barajada.
+    """Compare a real score against its distribution with the label shuffled.
 
-    ``score_fn`` recibe una etiqueta y devuelve el puntaje ya validado de
-    forma cruzada. p-valor = (k + 1) / (n + 1), con k el numero de barajadas
-    al menos tan buenas como el resultado real.
+    ``score_fn`` takes a label and returns the already cross-validated score.
+    p-value = (k + 1) / (n + 1), with k the number of shuffles at least as good
+    as the real result.
 
     Returns
     -------
-    dict con ``observed``, ``null_mean``, ``null_sd``, ``p_value`` y
-    ``p_min`` (el menor p-valor alcanzable con ese numero de barajadas).
+    dict with ``observed``, ``null_mean``, ``null_sd``, ``p_value`` and
+    ``p_min`` (the smallest p-value reachable with that number of shuffles).
     """
     rng = np.random.default_rng(seed)
     observed = float(score_fn(y))
@@ -55,10 +55,10 @@ def leave_one_group_out(
     *,
     min_group_size: int = 1,
 ) -> pd.DataFrame:
-    """Entrena excluyendo un grupo completo y predice sobre el.
+    """Train leaving out a whole group and predict on it.
 
-    Mide si el modelo funciona en un grupo (por ejemplo una escala) que no
-    vio al entrenar.
+    Measures whether the model works on a group (for example a scale) that it did
+    not see in training.
     """
     tam = groups.value_counts()
     usables = tam[tam >= min_group_size].index
@@ -88,19 +88,18 @@ def out_of_fold_shap(
     seed: int = 0,
     impute: str = "median",
 ):
-    """Valores SHAP calculados siempre fuera del fold de entrenamiento.
+    """SHAP values always computed outside the training fold.
 
-    ``make_model`` debe devolver un modelo de arboles nuevo en cada llamada
-    (se usa TreeExplainer). La imputacion se ajusta dentro de cada fold.
+    ``make_model`` must return a new tree model on each call (TreeExplainer is
+    used). Imputation is fitted inside each fold.
 
     Returns
     -------
-    (shap_df, importancia, folds)
-        ``shap_df``: valores SHAP por observacion, promediados sobre las
-        repeticiones (para la direccion del efecto).
-        ``importancia``: media de ``|SHAP|`` dentro de cada fold, promediada
-        entre folds.
-        ``folds``: importancia de cada fold, para ver la estabilidad.
+    (shap_df, importance, folds)
+        ``shap_df``: SHAP values per observation, averaged over the repeats (for
+        the direction of the effect).
+        ``importance``: mean of ``|SHAP|`` within each fold, averaged across folds.
+        ``folds``: importance of each fold, to see the stability.
     """
     from sklearn.impute import SimpleImputer
     from sklearn.model_selection import RepeatedKFold
@@ -119,7 +118,7 @@ def out_of_fold_shap(
         m.fit(Xtr, y.iloc[tr])
         vals = _shap.TreeExplainer(m).shap_values(Xte, check_additivity=False)
         vals = np.asarray(vals)
-        if vals.ndim == 3:  # algunos modelos devuelven (n, p, salidas)
+        if vals.ndim == 3:  # some models return (n, p, outputs)
             vals = vals[..., 0]
         acum.loc[Xte.index] += vals
         veces.loc[Xte.index] += 1

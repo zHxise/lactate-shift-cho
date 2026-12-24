@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "lactateshift"
 version = "0.1.0"
-description = "Deteccion y prediccion temprana del lactate shift en cultivos de celulas de mamifero"
+description = "Detection and early prediction of the lactate shift in mammalian cell cultures"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }

@@ -1,181 +1,177 @@
-# Caso de estudio, version 1 (historico)
+# Case study, version 1 (historical)
 
-Esta es la primera version del caso de estudio, con los scripts
-`analysis/02` a `analysis/09`. Se conserva tal cual porque documenta lo que
-se probo y lo que no funciono, y porque `docs/verificar_readme.py` sigue
-comprobando sus cifras. **No es el analisis vigente**: el README describe la
-version actual (scripts 10 a 19).
+This is the first version of the case study, with scripts `analysis/02` to
+`analysis/09`. It is kept as it was because it documents what was tried and what
+did not work, and because `docs/verificar_readme.py` still checks its figures.
+**It is not the current analysis**: the README describes the current version
+(scripts 10 to 19).
 
-Que cambio y por que:
+What changed and why:
 
-- **La definicion del evento.** Aqui el shift se detecta sobre la
-  concentracion de lactato (caida de 30%). La concentracion mezcla cuanto
-  produce cada celula con cuantas celulas hay; la version actual usa la tasa
-  especifica por celula, que es la que corresponde a la pregunta fisiologica.
-- **La formulacion.** Aqui se predice el dia del shift con los dias 1-4 y se
-  excluyen los 16 cultivos que cambian dentro de esa ventana. La version
-  actual usa un modelo de riesgo diario, que no necesita excluirlos.
-- **Una afirmacion que se retiro.** El analisis de receta y temperatura
-  (`analysis/09`) sugeria que el shift coincidia con el cambio de
-  temperatura. Con la definicion actual y un control por azar, la
-  coincidencia es apenas mayor que la esperada y no aporta nada sobre el
-  crecimiento temprano (ver el README).
+- **The event definition.** Here the shift is detected on lactate concentration
+  (a 30% drop). Concentration mixes how much each cell produces with how many
+  cells there are; the current version uses the per-cell specific rate, which is
+  the one that matches the physiological question.
+- **The formulation.** Here the shift day is predicted from days 1-4 and the 16
+  cultures that switch inside that window are excluded. The current version uses
+  a daily risk model, which does not need to exclude them.
+- **A claim that was withdrawn.** The recipe and temperature analysis
+  (`analysis/09`) suggested that the shift coincided with the temperature
+  change. With the current definition and a chance control, the coincidence is
+  barely higher than expected and adds nothing over early growth (see the
+  README).
 
-![Pipeline de la version 1](pipeline.png)
+![Version 1 pipeline](pipeline.png)
 
-## El caso de estudio (version 1)
+## The case study (version 1)
 
-Dataset: 106 cultivos CHO de 5 a 500 L, 9 a 18 dias, 24 variables de proceso
-normalizadas, del material suplementario de Gangadharan et al. (2021).
-**El archivo no se distribuye aqui: esta bajo copyright de Elsevier.** Ver
-[`data/raw/README.md`](../data/raw/README.md) para obtenerlo, con verificacion
-por SHA-256.
+Dataset: 106 CHO cultures from 5 to 500 L, 9 to 18 days, 24 normalized process
+variables, from the supplementary material of Gangadharan et al. (2021).
+**The file is not distributed here: it is under Elsevier copyright.** See
+[`data/raw/README.md`](../data/raw/README.md) for how to get it, with SHA-256
+verification.
 
 ```bash
-python analysis/00_verificar_datos.py        # comprueba el archivo
-python analysis/01_exploracion.py            # estructura, faltantes, cobertura
-python analysis/02_definicion_evento.py      # etiqueta + sensibilidad
-python analysis/02b_figura_evento.py         # verificacion visual
-python analysis/03_features.py               # variables de los dias 1-4
-python analysis/04_modelado.py               # regresion, Cox y controles
-python analysis/05_shap.py                   # interpretacion y sus limites
-python analysis/06_respuesta_auditoria.py    # controles adicionales
-python analysis/07_baseline_por_escala.py    # ¿aportan algo las variables por encima de la escala?
-python analysis/08_puntos_aislados.py        # ¿alguna etiqueta depende de un error de medicion?
-python docs/verificar_readme.py              # cada cifra de este README contra las salidas
+python analysis/00_verificar_datos.py        # check the file
+python analysis/01_exploracion.py            # structure, missing values, coverage
+python analysis/02_definicion_evento.py      # label + sensitivity
+python analysis/02b_figura_evento.py         # visual check
+python analysis/03_features.py               # variables from days 1-4
+python analysis/04_modelado.py               # regression, Cox and controls
+python analysis/05_shap.py                   # interpretation and its limits
+python analysis/06_respuesta_auditoria.py    # additional controls
+python analysis/07_baseline_por_escala.py    # do the variables add anything beyond scale?
+python analysis/08_puntos_aislados.py        # does any label depend on a measurement error?
+python docs/verificar_readme.py              # every figure in this README against the outputs
 ```
 
-Todas las cifras de esta seccion se guardan en `outputs/tablas/` y
-`docs/verificar_readme.py` comprueba que cada una aparezca aqui tal cual.
+All figures in this section are saved in `outputs/tablas/` and
+`docs/verificar_readme.py` checks that each one appears here as written.
 
-### La pregunta que este trabajo responde, y la que no
+### The question this work answers, and the one it does not
 
-Con la definicion congelada, **101 de 106 cultivos hacen el shift**. Preguntar
-"lo hace o no" da 95 contra 5 y no tiene contenido: lo que varia es **cuando**.
-Por eso el problema se planteo como tiempo-a-evento.
+With the definition frozen, **101 of 106 cultures shift**. Asking "does it or
+does it not" gives 95 against 5 and has no content: what varies is **when**. That
+is why the problem was posed as time-to-event.
 
-Ademas, 16 cultivos hacen el shift **dentro** de la ventana de observacion y se
-excluyen: no hay nada que anticipar cuando el desenlace ya esta en las propias
-variables. Eso deja **90 cultivos: 85 con evento y 5 censurados**.
+In addition, 16 cultures shift **inside** the observation window and are
+excluded: there is nothing to anticipate when the outcome is already in the
+variables themselves. That leaves **90 cultures: 85 with an event and 5
+censored**.
 
-Este trabajo **no** responde "se puede predecir el lactate shift en cultivos
-CHO". Responde una pregunta condicional:
+This work does **not** answer "can the lactate shift in CHO cultures be
+predicted". It answers a conditional question:
 
-> Dado un cultivo que **todavia no ha hecho el shift** al cerrar el dia 4,
-> ¿que dia lo hara?
+> Given a culture that **has not yet shifted** at the close of day 4, on which
+> day will it do so?
 
-Los 16 cultivos excluidos no se predicen. Ademas hay una consecuencia
-operativa: **saber que un cultivo pertenece a
-esa poblacion requiere informacion posterior al dia 4.** La propia regla
-necesita dias siguientes para confirmar que un descenso es sostenido. En una
-planta, aplicar este modelo exigiria primero un clasificador para esa
-decision, con sus propios errores. Tal como esta, la condicion de entrada es
-un oraculo retrospectivo.
+The 16 excluded cultures are not predicted. There is also an operational
+consequence: **knowing that a culture belongs to that population requires
+information after day 4.** The rule itself needs later days to confirm that a
+decline is sustained. In a plant, applying this model would first require a
+classifier for that decision, with its own errors. As it stands, the entry
+condition is a retrospective oracle.
 
-Dia del evento: mediana 6, rango 5 a 11 (20 cultivos en el dia 5, 32 en el 6,
-22 en el 7, 6 en el 8, 4 en el 9 y 1 en el 11). La anticipacion efectiva
-sobre la ventana es de **2 dias en mediana**, y 20 de 85 eventos ocurren a un
-solo dia del cierre. Es una anticipacion corta.
+Event day: median 6, range 5 to 11 (20 cultures on day 5, 32 on day 6, 22 on day
+7, 6 on day 8, 4 on day 9 and 1 on day 11). The effective anticipation over the
+window is **2 days in median**, and 20 of 85 events occur only one day after the
+close. It is a short anticipation.
 
-### Que salio
+### What came out
 
-Prediccion del dia del evento, error absoluto medio en dias
-(validacion cruzada repetida 5×5):
+Prediction of the event day, mean absolute error in days
+(5×5 repeated cross-validation):
 
-| Variables | Baseline (mediana) | Ridge | Random Forest |
+| Variables | Baseline (median) | Ridge | Random Forest |
 |---|---|---|---|
-| Nucleo (28) | 0.835 | 0.613 | **0.571** |
-| + glutamina y osmolalidad (36) | 0.835 | 0.650 | 0.578 |
-| Solo la escala del reactor (control) | 0.835 | 0.928 | 0.795 |
+| Core (28) | 0.835 | 0.613 | **0.571** |
+| + glutamine and osmolality (36) | 0.835 | 0.650 | 0.578 |
+| Reactor scale only (control) | 0.835 | 0.928 | 0.795 |
 
-Glutamina y osmolalidad no aportan: son las variables con mas datos faltantes
-en la ventana y las mas imputadas por los autores del dataset.
+Glutamine and osmolality add nothing: they are the variables with most missing
+data in the window and the most imputed by the dataset authors.
 
-Prueba de permutacion: se baraja el dia del evento y se repite todo el
-procedimiento, seleccion de hiperparametros incluida. El p-valor usa la
-correccion (k+1)/(n+1), asi que el menor valor posible depende del numero de
-barajadas.
+Permutation test: the event day is shuffled and the whole procedure is repeated,
+hyperparameter selection included. The p-value uses the correction (k+1)/(n+1), so
+the smallest possible value depends on the number of shuffles.
 
-| Modelo | MAE observado | Nulo | p | Barajadas |
+| Model | Observed MAE | Null | p | Shuffles |
 |---|---|---|---|---|
 | Ridge | 0.625 | 0.934 ± 0.022 | 0.005 | 200 |
 | Random Forest | 0.607 | 0.974 ± 0.039 | 0.024 | 40 |
 
-En los dos casos el p es el minimo posible: ninguna barajada igualo al
-resultado real.
+In both cases p is the minimum possible: no shuffle matched the real result.
 
-Modelo de Cox sobre los 90 cultivos, aprovechando los censurados: c-index
-0.829, contra un nulo permutado de 0.485 ± 0.051 (p = 0.032, 30 barajadas) y
-un control de solo-escala de 0.542. **Es evidencia secundaria y debil**: 74 de
-los 85 eventos caen en tres dias y solo hay 5 censurados, asi que el c-index
-mide sobre todo la resolucion de empates. No es una confirmacion
-independiente del resultado de regresion.
+Cox model on the 90 cultures, using the censored ones: c-index 0.829, against a
+permuted null of 0.485 ± 0.051 (p = 0.032, 30 shuffles) and a scale-only control
+of 0.542. **It is secondary and weak evidence**: 74 of the 85 events fall on
+three days and there are only 5 censored, so the c-index mostly measures how ties
+are resolved. It is not an independent confirmation of the regression result.
 
-> **Sobre el 0.571.** Es la mejor de nueve combinaciones de modelo y conjunto
-> de variables, elegida despues de verlas todas. Sin validacion cruzada
-> anidada es una cifra **exploratoria**, no una estimacion confirmatoria de
-> desempeno futuro. Lo que si aguanta es el orden: los dos modelos le ganan al
-> baseline con los dos conjuntos de variables, y el control de solo-escala no.
+> **About the 0.571.** It is the best of nine combinations of model and variable
+> set, chosen after seeing all of them. Without nested cross-validation it is an
+> **exploratory** figure, not a confirmatory estimate of future performance. What
+> does hold is the order: both models beat the baseline with both variable sets,
+> and the scale-only control does not.
 
-### El resultado negativo
+### The negative result
 
-Dejando fuera una escala de reactor completa y prediciendo sobre ella:
+Leaving out a whole reactor scale and predicting on it:
 
-| Escala excluida | n | Baseline | Ridge | Random Forest |
+| Excluded scale | n | Baseline | Ridge | Random Forest |
 |---|---|---|---|---|
 | 0.00202 | 43 | 1.023 | 0.947 | 1.074 |
 | 0.00181 | 18 | 0.778 | 1.375 | 1.552 |
 | 0.00000 | 16 | 0.438 | 0.505 | 0.466 |
-| **Ponderado** | | **0.844** | 0.955 | 1.059 |
+| **Weighted** | | **0.844** | 0.955 | 1.059 |
 
-**Ningun modelo le gana al baseline en promedio ponderado.** El Random Forest
-lo empeora en las tres escalas. Ridge le gana en una: en la escala de 43
-cultivos obtiene 0.947 frente a 1.023 del baseline.
+**No model beats the baseline on the weighted average.** Random Forest makes it
+worse on all three scales. Ridge beats it on one: on the 43-culture scale it
+gets 0.947 against 1.023 for the baseline.
 
-Son **tres** escalas (43, 18 y 16 cultivos), sin intervalos que midan la
-variabilidad de excluir una. Lo que los numeros permiten afirmar es que **en
-estas tres particiones el modelo no mostro transferencia**, no que no
-transfiera en general. Quitar `escala` de las variables no cambia el
-resultado (Random Forest 1.062 frente a 1.059), asi que la degradacion no
-viene de que el modelo conociera el volumen de la escala nueva.
+These are **three** scales (43, 18 and 16 cultures), without intervals measuring
+the variability of excluding one. What the numbers allow one to say is that **in
+these three partitions the model showed no transfer**, not that it does not
+transfer in general. Removing `escala` from the variables does not change the
+result (Random Forest 1.062 against 1.059), so the degradation does not come from
+the model knowing the volume of the new scale.
 
-### ¿Las variables aportan algo por encima de la escala?
+### Do the variables add anything beyond scale?
 
-La objecion principal al resultado es que predecir el dia del shift podria
-ser lo mismo que *aprender a que escala pertenece el cultivo*. El control de
-solo-escala ya mostraba que la escala predice por si sola, asi que "predecir
-la mediana global" es un baseline debil.
+The main objection to the result is that predicting the shift day could be the
+same as *learning which scale the culture belongs to*. The scale-only control
+already showed that scale predicts on its own, so "predict the global median" is a
+weak baseline.
 
-`analysis/07_baseline_por_escala.py` usa un baseline mas fuerte, **predecir
-el dia mediano de la propia escala**, que por si solo erra 0.769 dias, y
-reporta la incertidumbre con bootstrap sobre cultivos:
+`analysis/07_baseline_por_escala.py` uses a stronger baseline, **predict the
+median day of the culture's own scale**, which on its own errs by 0.769 days, and
+reports uncertainty with a bootstrap over cultures:
 
-| Comparacion | Diferencia (dias) | IC 95% |
+| Comparison | Difference (days) | 95% CI |
 |---|---|---|
-| Random Forest vs mediana global | +0.265 | [+0.100, +0.423] |
-| **Random Forest vs mediana de la escala** | **+0.199** | **[+0.052, +0.349]** |
-| Ridge vs mediana global | +0.222 | [+0.066, +0.372] |
-| Ridge vs mediana de la escala | +0.156 | [+0.014, +0.298] |
+| Random Forest vs global median | +0.265 | [+0.100, +0.423] |
+| **Random Forest vs scale median** | **+0.199** | **[+0.052, +0.349]** |
+| Ridge vs global median | +0.222 | [+0.066, +0.372] |
+| Ridge vs scale median | +0.156 | [+0.014, +0.298] |
 
-Los dos modelos le ganan al rival fuerte con intervalos que no tocan cero.
+Both models beat the strong rival with intervals that do not touch zero.
 
-La prueba mas directa es trabajar **dentro de una sola escala**, donde el
-volumen es constante y no puede explicar nada. En la escala de 43 cultivos:
+The most direct test is to work **within a single scale**, where volume is
+constant and cannot explain anything. On the 43-culture scale:
 
-| Dentro de una escala (n=43) | MAE (dias) |
+| Within one scale (n=43) | MAE (days) |
 |---|---|
-| Mediana | 0.810 |
+| Median | 0.810 |
 | Ridge | 0.736 |
 | Random Forest | 0.713 |
 
-Permutando el dia del evento dentro de esa misma escala, el nulo da
-0.963 ± 0.062 (p = 0.024, el minimo con 40 barajadas). **Las variables de los
-dias 1-4 contienen informacion sobre el dia del shift que la escala no
-explica.**
+Permuting the event day within that same scale, the null gives 0.963 ± 0.062
+(p = 0.024, the minimum with 40 shuffles). **The variables of days 1-4 contain
+information about the shift day that scale does not explain.**
 
-De donde sale la ventaja:
+Where the advantage comes from:
 
-| Dia real | n | Error de la mediana de la escala | Error del Random Forest |
+| True day | n | Error of the scale median | Error of the Random Forest |
 |---|---|---|---|
 | 5 | 20 | 1.22 | **0.41** |
 | 6 | 32 | 0.49 | 0.56 |
@@ -184,166 +180,161 @@ De donde sale la ventaja:
 | 9 | 4 | 2.50 | **1.70** |
 | 11 | 1 | 4.00 | 3.99 |
 
-El modelo no mejora el caso tipico: en los dias 6 y 7 la mediana de la escala
-ya acierta y el modelo erra un poco mas. Lo que hace es **distinguir a los
-cultivos que cambian antes o despues de lo habitual**, sobre todo los
-tempranos del dia 5, donde el error baja de 1.22 a 0.41 dias. Esa es la parte
-util de una prediccion temprana: detectar al que se sale del patron.
+The model does not improve the typical case: on days 6 and 7 the scale median is
+already right and the model errs slightly more. What it does is **tell apart the
+cultures that switch earlier or later than usual**, above all the early ones on
+day 5, where the error drops from 1.22 to 0.41 days. That is the useful part of an
+early prediction: detecting the one that departs from the pattern.
 
-**Como encaja con el leave-one-scale-out.** Las dos cosas son ciertas a la
-vez: dentro de un contexto de proceso, las variables tempranas predicen el dia
-del shift mejor que la escala; entre contextos, la relacion no se traslada.
-La conclusion que sostienen los datos no es "el modelo solo aprende la escala"
-ni "hay una senal fisiologica universal", sino que **la relacion entre las
-variables tempranas y el dia del shift existe, pero es especifica de cada
-contexto de proceso**.
+**How this fits with leave-one-scale-out.** Both things are true at once: within a
+process context, the early variables predict the shift day better than scale;
+between contexts, the relationship does not carry over. The conclusion the data
+support is neither "the model only learns the scale" nor "there is a universal
+physiological signal", but that **the relationship between the early variables and
+the shift day exists, but is specific to each process context**.
 
-Lo que esta prueba no resuelve: dentro de una escala todavia puede haber
-confusion por linea celular o lote, que el dataset no permite controlar. Y es
-una sola escala; la de 18 y la de 16 cultivos son demasiado chicas para
-repetirla con potencia.
+What this test does not settle: within a scale there may still be confounding by
+cell line or batch, which the dataset does not allow one to control. And it is a
+single scale; those of 18 and 16 cultures are too small to repeat it with power.
 
-### Que dice la interpretacion, y que no
+### What the interpretation says, and what it does not
 
-Los valores SHAP se calculan **fuera del fold de entrenamiento**: SHAP explica
-al modelo, y un modelo sobreajustado da explicaciones nitidas de su propio
-sobreajuste. La importancia por SHAP y por permutacion ordenan las variables
-casi igual (correlacion de rangos 0.95).
+SHAP values are computed **outside the training fold**: SHAP explains the model,
+and an overfitted model gives crisp explanations of its own overfitting.
+Importance by SHAP and by permutation ranks the variables almost the same (rank
+correlation 0.95).
 
-La direccion de los efectos: mas biomasa y crecimiento mas rapido en los dias
-1-4, y un lactato mas alto o que sube mas rapido, adelantan el shift. Mas
-glutamato, amonio o pH lo retrasan.
+The direction of the effects: more biomass and faster growth on days 1-4, and a
+lactate that is higher or rising faster, bring the shift forward. More glutamate,
+ammonium or pH delay it.
 
-Pero la magnitud de la importancia hay que leerla con cuidado.
+But the size of the importance must be read with care.
 
-**Importancia no es necesidad.** El glutamato domina el ranking de SHAP
-(0.52 de |SHAP| sumado, contra 0.18 de la siguiente, la glucosa) y tambien
-encabeza la importancia por permutacion. Aun asi:
+**Importance is not necessity.** Glutamate dominates the SHAP ranking (0.52 of
+summed |SHAP|, against 0.18 for the next one, glucose) and also tops permutation
+importance. Even so:
 
-| Conjunto | MAE (dias) |
+| Set | MAE (days) |
 |---|---|
-| Baseline (mediana) | 0.835 |
-| Todas las variables | 0.571 |
-| Solo glutamato | 0.667 |
-| Todas **sin** glutamato | 0.592 |
+| Baseline (median) | 0.835 |
+| All variables | 0.571 |
+| Glutamate only | 0.667 |
+| All **without** glutamate | 0.592 |
 
-Quitarlo casi no empeora nada. SHAP y la permutacion miden cuanto **usa** el
-modelo una variable, no cuanta informacion **unica** aporta: la del glutamato
-tambien esta en las demas, y el modelo la recupera de ahi.
+Removing it makes almost nothing worse. SHAP and permutation measure how much the
+model **uses** a variable, not how much **unique** information it provides: that
+of glutamate is also in the others, and the model recovers it from there.
 
-(La variable a quitar se eligio despues de ver los resultados de SHAP, lo que
-sesga el experimento, pero a favor de que quitarla empeore el modelo, y no
-empeora.)
+(The variable to remove was chosen after seeing the SHAP results, which biases the
+experiment, but in favour of removal making the model worse, and it does not.)
 
-**Parte de la senal del glutamato es identidad del proceso.** Su grafico de
-dependencia no muestra una relacion continua sino dos nubes separadas.
-Partiendo la muestra por la mediana de esa variable, el 74% del grupo alto cae
-en una sola escala de reactor, y los dos grupos difieren en el dia del evento
-(mediana 7 contra 6). La variable funciona en parte como marcador de a que
-familia de cultivos pertenece el lote. Eso no contradice la prueba dentro de
-escala de la seccion anterior: el glutamato es la variable preferida del
-modelo, no la unica fuente de informacion.
+**Part of the glutamate signal is process identity.** Its dependence plot does not
+show a continuous relationship but two separate clouds. Splitting the sample at
+the median of that variable, 74% of the high group falls in a single reactor
+scale, and the two groups differ in event day (median 7 against 6). The variable
+works partly as a marker of which family of cultures the batch belongs to. This
+does not contradict the within-scale test of the previous section: glutamate is
+the model's preferred variable, not its only source of information.
 
-### Revision del codigo y del analisis
+### Review of the code and the analysis
 
-El codigo y el analisis se revisaron en varias rondas buscando errores.
+The code and the analysis were reviewed in several rounds looking for errors.
 
-**Errores encontrados y corregidos:**
+**Errors found and fixed:**
 
-1. `<col>_n` contaba como medidos los dias rellenados. Habia un test que
-   afirmaba ese comportamiento.
-2. La prueba de permutacion congelaba un `alpha` de Ridge elegido con las
-   etiquetas reales, lo que sesgaba el p-valor a favor del resultado.
-3. SHAP agrupaba lactato/glucosa y lactato/VCD en una sola categoria.
-4. Este README afirmaba que ningun modelo le ganaba al baseline al cambiar de
-   escala; Ridge si le gana en una de las tres.
-5. Los experimentos de sensibilidad corrian con 27 variables en vez de 28.
-6. Una correlacion reportada (0.78) era de una corrida anterior.
-7. La permutacion solo cubria Ridge mientras se destacaba la cifra del Random
-   Forest.
-8. Las direcciones de SHAP se calculaban contra valores sin imputar.
-9. El baseline de mediana global era un rival demasiado debil (ver la
-   seccion anterior). Un primer intento de medir la incertidumbre contra el
-   rival fuerte usaba un intervalo mal construido y se corrigio antes de
-   reportarlo.
-10. La pendiente y el promedio de la ventana se calculaban incluyendo los dias
-    rellenados, que no son mediciones. Ahora usan solo los dias medidos.
-11. Los p-valores podian salir exactamente 0. Ahora usan (k+1)/(n+1).
-12. La explicacion de `refine_peak` suponia que el suavizado corre el maximo
-    hacia atras; en los datos reales lo corre mas a menudo hacia adelante.
+1. `<col>_n` counted filled days as measured. There was a test asserting that
+   behaviour.
+2. The permutation test froze a Ridge `alpha` chosen with the true labels, which
+   biased the p-value in favour of the result.
+3. SHAP grouped lactate/glucose and lactate/VCD into one category.
+4. This README stated that no model beat the baseline when changing scale; Ridge
+   does beat it on one of the three.
+5. The sensitivity experiments ran with 27 variables instead of 28.
+6. A reported correlation (0.78) was from an earlier run.
+7. The permutation covered only Ridge while the Random Forest figure was
+   highlighted.
+8. The SHAP directions were computed against non-imputed values.
+9. The global-median baseline was too weak a rival (see the previous section). A
+   first attempt to measure uncertainty against the strong rival used a badly
+   built interval and was corrected before reporting it.
+10. The slope and mean of the window were computed including filled days, which
+    are not measurements. They now use measured days only.
+11. P-values could come out exactly 0. They now use (k+1)/(n+1).
+12. The explanation of `refine_peak` assumed that smoothing shifts the maximum
+    backwards; in the real data it more often shifts it forwards.
 
-**Objeciones que resultaron incorrectas al verificarlas:** que la permutacion
-de Cox rompia el par (tiempo, evento), y que el detector no garantizaba un
-maximo local. La segunda se habia aceptado con una verificacion mal hecha
-(comparaba el dia ya refinado, no el punto detectado) y se retiro despues. La
-opcion que se habia agregado para "corregirla" hacia que las mesetas no se
-detectaran nunca, y se elimino.
+**Objections that turned out to be wrong on checking:** that the Cox permutation
+broke the (time, event) pair, and that the detector did not guarantee a local
+maximum. The second had been accepted on a badly made check (it compared the
+already refined day, not the detected point) and was withdrawn later. The option
+that had been added to "fix" it made plateaus never be detected, and it was
+removed.
 
-**Controles adicionales** (`analysis/06_respuesta_auditoria.py` y
+**Additional controls** (`analysis/06_respuesta_auditoria.py` and
 `analysis/07_baseline_por_escala.py`):
 
-*¿El modelo solo extrapola la curva de lactato que ya empezo?*
+*Does the model only extrapolate the lactate curve that has already started?*
 
-| Conjunto | MAE (dias) |
+| Set | MAE (days) |
 |---|---|
 | Baseline | 0.835 |
-| Todas (28 variables) | 0.571 |
-| Solo variables de lactato (6) | 0.684 |
-| **Sin ninguna variable de lactato (22)** | **0.593** |
+| All (28 variables) | 0.571 |
+| Lactate variables only (6) | 0.684 |
+| **No lactate variable at all (22)** | **0.593** |
 
-El desempeno no depende de las variables explicitas de lactato. No demuestra
-que el modelo ignore la trayectoria del lactato: glucosa, VCD y amonio son
-proxies mecanicos de ella.
+Performance does not depend on the explicit lactate variables. This does not show
+that the model ignores the lactate trajectory: glucose, VCD and ammonium are
+mechanical proxies for it.
 
-*¿Las conclusiones dependen de la definicion del evento?* Con ocho
-definiciones alternativas, cada una contra su propio baseline, la mejora es
-positiva en todas: entre 0.184 y 0.252 dias (mediana 0.237), incluida la
-variante sin `refine_peak`, que excluye 6 cultivos en vez de 16 (mejora
-0.239). Las ocho son variaciones de la **misma familia de regla**: respaldan
-estabilidad ante sus parametros, no robustez ante una definicion
-estructuralmente distinta.
+*Do the conclusions depend on the event definition?* With eight alternative
+definitions, each against its own baseline, the improvement is positive in all:
+between 0.184 and 0.252 days (median 0.237), including the variant without
+`refine_peak`, which excludes 6 cultures instead of 16 (improvement 0.239). The
+eight are variations of the **same family of rule**: they support stability with
+respect to its parameters, not robustness to a structurally different definition.
 
-### Limitaciones de la version 1
+### Limitations of version 1
 
-- **El alcance es condicional**: cultivos que no han hecho el shift al cerrar
-  el dia 4. Los 16 excluidos no se predicen, y saber si un cultivo pertenece
-  a esa poblacion requiere informacion posterior al dia 4.
-- **La relacion no se traslada entre escalas** en las tres evaluadas.
-- **La senal dentro de escala se probo en una sola escala** (43 cultivos), y
-  dentro de ella puede haber confusion por linea celular o lote.
-- **El 0.571 es una cifra seleccionada** entre nueve combinaciones, sin
-  validacion cruzada anidada. Exploratoria, no confirmatoria.
-- **La regla no distingue un cambio de regimen permanente de una caida
-  profunda reversible**, y sin `min_peak` no filtra por amplitud absoluta.
-- **Un solo punto muy bajo cerca del final puede crear un shift falso.** La
-  media de 3 dias no lo anula en el borde de la serie. Lo encontro una prueba
-  con datos inventados (una meseta con un 0.7 entre 3.2 y 4.3). En el caso de
-  estudio se reviso con `analysis/08_puntos_aislados.py`: 16 de 106 cultivos
-  tienen un punto bajo aislado y quitarlo no cambia el resultado de ninguno.
-  `lactateshift.isolated_low_points` y el script del CSV senalan esos puntos
-  para revisarlos; el detector no se modifico.
-- **El detector no marca los shifts suaves.** En la validacion externa fallo
-  en las 2 curvas donde el lactato bajo menos del 30%. En el caso de estudio,
-  los 5 cultivos censurados pueden incluir shifts de ese tipo.
-- **Los datos sinteticos no reproducen la forma de los cultivos reales**:
-  validan el mecanismo del detector, no su adecuacion a cultivos reales.
-- **El experimento "sin lactato" no descarta los proxies** (glucosa, VCD,
-  amonio) del mismo estado glucolitico.
-- **Las ocho definiciones alternativas pertenecen a la misma familia de
-  regla**: falta contrastar con un metodo estructuralmente distinto, como la
-  deteccion de puntos de cambio.
-- **La imputacion del dataset de origen no es causal.** Los autores rellenaron
-  huecos con interpolacion de Stineman mas SVR sobre series completas, que usa
-  el punto posterior. Por eso todo el analisis parte de la hoja sin rellenar.
-- **No se puede agrupar la validacion por linea celular.** El dataset trae
-  linea celular y lote para 45 cultivos, pero sin llave a las series de
-  tiempo. El desempeno reportado es probablemente optimista.
-- **Los datos vienen normalizados 0-1 por columna sobre todo el conjunto**:
-  una fuga leve e inevitable en el dato de origen.
-- **El c-index de Cox convive con empates masivos** y solo 5 censurados.
-- **Sin marcadores redox** (NAD+, piruvato): asociacion, no mecanismo.
-- **El muestreo esparso degrada la precision del dia.** Con 30% de dias
-  ausentes el error en el dia detectado puede llegar a 2 dias.
-- El fenomeno esta muy estudiado y su mecanismo sigue en debate. Esto no es el
-  primer trabajo que predice comportamiento de lactato en CHO; lo que aporta
-  es una deteccion auditable y una validacion que incluye lo que no funciono.
+- **The scope is conditional**: cultures that have not shifted at the close of day
+  4. The 16 excluded ones are not predicted, and knowing whether a culture belongs
+  to that population requires information after day 4.
+- **The relationship does not carry over between scales** in the three evaluated.
+- **The within-scale signal was tested on a single scale** (43 cultures), and
+  within it there may be confounding by cell line or batch.
+- **The 0.571 is a selected figure** among nine combinations, without nested
+  cross-validation. Exploratory, not confirmatory.
+- **The rule does not distinguish a permanent change of regime from a deep
+  reversible drop**, and without `min_peak` it does not filter by absolute
+  amplitude.
+- **A single very low point near the end can create a false shift.** The 3-day
+  mean does not cancel it at the edge of the series. A test with invented data
+  found it (a plateau with a 0.7 between 3.2 and 4.3). In the case study it was
+  checked with `analysis/08_puntos_aislados.py`: 16 of 106 cultures have an
+  isolated low point and removing it changes the result of none.
+  `lactateshift.isolated_low_points` and the CSV script flag those points for
+  review; the detector was not changed.
+- **The detector does not mark gentle shifts.** In the external validation it
+  failed on the 2 curves where lactate dropped by less than 30%. In the case
+  study, the 5 censored cultures may include shifts of that kind.
+- **The synthetic data do not reproduce the shape of real cultures**: they
+  validate the mechanism of the detector, not its adequacy for real cultures.
+- **The "no lactate" experiment does not rule out the proxies** (glucose, VCD,
+  ammonium) of the same glycolytic state.
+- **The eight alternative definitions belong to the same family of rule**: a
+  comparison with a structurally different method, such as change-point detection,
+  is missing.
+- **The imputation of the source dataset is not causal.** The authors filled gaps
+  with Stineman interpolation plus SVR on complete series, which uses the later
+  point. That is why the whole analysis starts from the unfilled sheet.
+- **Validation cannot be grouped by cell line.** The dataset gives cell line and
+  batch for 45 cultures, but with no key to the time series. The reported
+  performance is probably optimistic.
+- **The data come normalized 0-1 by column over the whole set**: a slight and
+  unavoidable leak in the source data.
+- **The Cox c-index coexists with massive ties** and only 5 censored.
+- **No redox markers** (NAD+, pyruvate): association, not mechanism.
+- **Sparse sampling degrades the precision of the day.** With 30% of days missing
+  the error in the detected day can reach 2 days.
+- The phenomenon is heavily studied and its mechanism is still debated. This is
+  not the first work to predict lactate behaviour in CHO; what it contributes is an
+  auditable detection and a validation that includes what did not work.

@@ -1,9 +1,9 @@
-"""Verifica que el dataset este presente y sea el correcto (SHA-256).
+"""Check that the dataset is present and is the right one (SHA-256).
 
-Correr antes que los demas scripts. Si el archivo es otra version o se
-descargo incompleto, los resultados cambian sin avisar.
+Run before the other scripts. If the file is another version or was
+downloaded incompletely, the results change without warning.
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 from __future__ import annotations
@@ -27,17 +27,17 @@ def sha256(path: Path, bloque: int = 1 << 20) -> str:
 
 def main() -> int:
     if not ARCHIVO.exists():
-        print(f"FALTA el dataset: {ARCHIVO}")
-        print("Instrucciones para obtenerlo: data/raw/README.md")
+        print(f"MISSING dataset: {ARCHIVO}")
+        print("Instructions to get it: data/raw/README.md")
         return 1
     real = sha256(ARCHIVO)
     if real != SHA256:
-        print("El archivo existe pero NO coincide con el esperado.")
-        print(f"  esperado: {SHA256}")
-        print(f"  obtenido: {real}")
-        print("Puede ser otra version del suplemento o una descarga incompleta.")
+        print("The file exists but does NOT match the expected one.")
+        print(f"  expected: {SHA256}")
+        print(f"  obtained: {real}")
+        print("It may be another version of the supplement or an incomplete download.")
         return 1
-    print(f"OK: dataset verificado ({ARCHIVO.name})")
+    print(f"OK: dataset verified ({ARCHIVO.name})")
     return 0
 
 

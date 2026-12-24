@@ -1,45 +1,42 @@
-"""
-34 - Validacion anidada de la escalera y los dias sin eventos.
+"""34 - Nested validation of the ladder and the days without events.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-Dos objeciones de la ronda 7 que ninguna version del manuscrito habia
-respondido, las dos de un revisor de bioestadistica:
+Two biostatistics objections that no version of the manuscript had answered:
 
-1. "El modelo de cuatro variables es el MAXIMO de siete evaluados sobre los
-   MISMOS pliegues cuya metrica se reporta. Sin validacion anidada, el 0.900
-   esta seleccionado sobre su propia estimacion."
-   -> Parte A. La seleccion del escalon de la escalera se mete DENTRO de la
-      validacion cruzada: en cada pliegue externo, el escalon se elige con una
-      validacion cruzada interna sobre los cultivos de entrenamiento, y el
-      modelo que se evalua es el que esa eleccion interna gano. Lo que se mide
-      asi no es un escalon fijo, sino el PROCEDIMIENTO completo de elegir
-      escalon y ajustar. La diferencia entre ese numero y el 0.900 reportado es
-      el optimismo de la seleccion, que es exactamente lo que el revisor pedia
-      acotar.
+1. "The four-variable model is the MAXIMUM of seven evaluated on the SAME folds
+   whose metric is reported. Without nested validation, the 0.900 is selected on
+   its own estimate."
+   -> Part A. The selection of the ladder step is put INSIDE the cross-validation:
+      in each outer fold the step is chosen with an inner cross-validation on the
+      training cultures, and the model evaluated is the one that inner choice
+      won. What is measured that way is not a fixed step, but the whole PROCEDURE
+      of choosing a step and fitting. The difference between that number and the
+      reported 0.900 is the selection optimism, which is exactly what has to be
+      bounded.
 
-2. "La categoria de referencia del dia es el dia 2, que no tiene NINGUN evento,
-   y tres indicadores con cero eventos (d3, d10, d12p) salen con intervalos que
-   excluyen el 1. Eso es un artefacto de la penalizacion L2 y en el suplemento
-   S3 aparece igual que las covariables de verdad."
-   -> Parte B. Se cuentan los eventos de cada nivel del dia, se marcan los
-      niveles vacios y se vuelve a ajustar el modelo con los niveles del dia
-      COLAPSADOS, de modo que todo nivel que queda tenga al menos un evento.
-      Si el AUC no se mueve, el artefacto esta en los coeficientes de esos
-      niveles y no en la prediccion, que es lo que hay que poder afirmar.
+2. "The day's reference category is day 2, which has NO event, and three
+   indicators with zero events (d3, d10, d12p) come out with intervals that
+   exclude 1. That is an artefact of the L2 penalty and in supplement S3 it
+   appears like the real covariates."
+   -> Part B. The events of each day level are counted, the empty levels are
+      marked and the model is fitted again with the day levels COLLAPSED, so that
+      every remaining level has at least one event. If the AUC does not move, the
+      artefact is in the coefficients of those levels and not in the prediction,
+      which is what has to be asserted.
 
-Las dos partes son POST HOC, pedidas en revision. No estaban en ningun
-protocolo previo. El modelo congelado NO se cambia: la parte B es una prueba de
-sensibilidad, no una redefinicion.
+Both parts are POST HOC, requested in review. They were not in any previous
+protocol. The frozen model is NOT changed: part B is a sensitivity test, not a
+redefinition.
 
-SALIDA
+OUTPUT
    outputs/tablas/34_anidada.csv
    outputs/tablas/34_dias_eventos.csv
    outputs/tablas/34_dias_colapsados.csv
 
-Ejecutar:  python analysis/34_anidada_y_dias_vacios.py
+Run:  python analysis/34_anidada_y_dias_vacios.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -67,11 +64,11 @@ DIA_MINIMO = 4
 
 
 def escalera_de(dia):
-    """Los escalones entre los que elige la validacion interna.
+    """The steps among which the inner validation chooses.
 
-    Son los mismos del script 27, sin las referencias basadas en lactato: la
-    seleccion que el revisor objeta es la de cuantas mediciones meter, no la de
-    si usar el lactato, que el protocolo prohibe desde el principio.
+    They are the same as in script 27, without the lactate-based references: the
+    selection in question is how many measurements to include, not whether to use
+    lactate, which the protocol forbids from the start.
     """
     receta = ["temperatura", "bajo_T_hoy", "baja_T_manana"]
     mediciones = list(est.MEDICIONES.values()) + ["dvcd"]
@@ -87,11 +84,10 @@ def escalera_de(dia):
 
 
 def elige_escalon(pp_tr, escalera, semilla):
-    """Validacion cruzada INTERNA: devuelve el escalon con mejor AUC dias >= 4.
+    """INNER cross-validation: returns the step with the best AUC for days >= 4.
 
-    Solo ve los cultivos de entrenamiento del pliegue externo. Por eso el
-    resultado de la parte A no esta seleccionado sobre la misma estimacion que
-    se reporta.
+    It only sees the training cultures of the outer fold. That is why the result of
+    part A is not selected on the same estimate that is reported.
     """
     tarde = (pp_tr["dia"] >= DIA_MINIMO).to_numpy()
     y = pp_tr["y"].to_numpy()
@@ -109,7 +105,7 @@ def elige_escalon(pp_tr, escalera, semilla):
 
 
 def anidada(pp, escalera, n_rep=5):
-    """Predicciones fuera de fold del PROCEDIMIENTO, no de un escalon fijo."""
+    """Out-of-fold predictions of the PROCEDURE, not of a fixed step."""
     acum = np.zeros(len(pp))
     elegidos = []
     for rep in range(n_rep):
@@ -126,12 +122,12 @@ def anidada(pp, escalera, n_rep=5):
 
 
 def colapsa_dias(pp, dia_cols):
-    """Une los niveles del dia que no tienen ningun evento con su vecino.
+    """Merge the day levels that have no event with their neighbour.
 
-    El dia 2 es la referencia y no tiene evento, asi que su nivel desaparece
-    dentro de la referencia; los demas niveles vacios se suman al nivel vecino
-    anterior que si tenga eventos. El resultado es una codificacion en la que
-    todo indicador que queda cubre al menos un evento.
+    Day 2 is the reference and has no event, so its level disappears into the
+    reference; the other empty levels are added to the previous neighbouring level
+    that does have events. The result is a coding in which every remaining indicator
+    covers at least one event.
     """
     ev = pp.groupby("dia")["y"].sum()
     vacios = [c for c in dia_cols if pp.loc[pp[c] == 1, "y"].sum() == 0]
@@ -139,7 +135,7 @@ def colapsa_dias(pp, dia_cols):
     con_evento = [c for c in dia_cols if c not in vacios]
     for c in vacios:
         filas = nuevo[c] == 1
-        # busca el nivel con eventos mas cercano por debajo; si no hay, va a la referencia
+        # finds the nearest level with events below; if none, it goes to the reference
         destino = None
         for d in reversed(con_evento):
             if dia_cols.index(d) < dia_cols.index(c):
@@ -165,7 +161,7 @@ def main() -> None:
     pp4 = pp[tarde].reset_index(drop=True)
 
     # ---------------------------------------------------------------- A
-    print("=== A. Validacion anidada de la escalera ===")
+    print("=== A. Nested validation of the ladder ===")
     p_anid, elegidos = anidada(pp, escalera)
     auc_anid = roc_auc_score(y[tarde], p_anid[tarde])
     comun_anid, _ = s27.auc_dentro_del_dia(pp4, p_anid[tarde])
@@ -176,7 +172,7 @@ def main() -> None:
               "auc_dia4mas": auc_anid,
               "auc_dentro_del_dia": comun_anid,
               "ic_bajo": ic_comun_anid[0], "ic_alto": ic_comun_anid[1]}]
-    # los escalones fijos, con el mismo protocolo del script 27, para comparar
+    # the fixed steps, with the same protocol as script 27, for comparison
     pred_fijos = {}
     for nombre, cols in escalera.items():
         p = c15.predicciones_fuera_de_fold(pp, cols)
@@ -189,7 +185,7 @@ def main() -> None:
                       "auc_dentro_del_dia": comun, "ic_bajo": ic[0], "ic_alto": ic[1]})
     A = pd.DataFrame(filas)
     print(A.round(4).to_string(index=False))
-    print("\nEscalon elegido en cada pliegue interno:")
+    print("\nStep chosen in each inner fold:")
     print(elegidos["escalon"].value_counts().to_string())
 
     mejor_fijo = A[A["escalon"] != "variable por pliegue"].sort_values(
@@ -197,15 +193,26 @@ def main() -> None:
     _, ic_opt = c15.bootstrap_auc(pp4, p_anid[tarde],
                                   pred_fijos[mejor_fijo["escalon"]][tarde], n=N_BOOT)
     optimismo = float(mejor_fijo["auc_dia4mas"] - auc_anid)
-    print(f"\nOptimismo de la seleccion: el mejor escalon fijo "
-          f"({mejor_fijo['escalon']}) da {mejor_fijo['auc_dia4mas']:.4f} y el "
-          f"procedimiento anidado {auc_anid:.4f}; diferencia {optimismo:+.4f} "
-          f"(IC {ic_opt[0]:+.4f} a {ic_opt[1]:+.4f}).")
+    print(f"\nSelection optimism: the best fixed step "
+          f"({mejor_fijo['escalon']}) gives {mejor_fijo['auc_dia4mas']:.4f} and the "
+          f"nested procedure {auc_anid:.4f}; difference {optimismo:+.4f} "
+          f"(CI {ic_opt[0]:+.4f} to {ic_opt[1]:+.4f}).")
     A["optimismo_vs_anidada"] = A["auc_dia4mas"] - auc_anid
+    # The optimism of the best fixed step and its paired CI go to the cell: the text
+    # cites them and before they only appeared in the run log.
+    A["optimismo_ic_bajo"] = np.nan
+    A["optimismo_ic_alto"] = np.nan
+    fila_mejor = A.index[(A["escalon"] == mejor_fijo["escalon"])][0]
+    A.loc[fila_mejor, "optimismo_ic_bajo"] = ic_opt[0]
+    A.loc[fila_mejor, "optimismo_ic_alto"] = ic_opt[1]
     A.round(5).to_csv(TABLAS / "34_anidada.csv", index=False)
+    # How many times the inner validation chose each step, also in a cell.
+    (elegidos["escalon"].value_counts().rename_axis("escalon")
+     .reset_index(name="pliegues_en_que_fue_elegido")
+     .to_csv(TABLAS / "34_escalon_elegido.csv", index=False))
 
     # ---------------------------------------------------------------- B
-    print("\n=== B. Los niveles del dia que no tienen eventos ===")
+    print("\n=== B. The day levels that have no events ===")
     det = []
     for c in dia:
         g = pp[pp[c] == 1]
@@ -222,7 +229,7 @@ def main() -> None:
     B.to_csv(TABLAS / "34_dias_eventos.csv", index=False)
 
     pp_col, con_ev, vacios, _ = colapsa_dias(pp, dia)
-    print(f"\nNiveles sin ningun evento: {vacios}. La referencia (dia 2) tampoco tiene.")
+    print(f"\nLevels without any event: {vacios}. The reference (day 2) has none either.")
     receta = ["temperatura", "bajo_T_hoy", "baja_T_manana"]
     mediciones = list(est.MEDICIONES.values()) + ["dvcd"]
     comparaciones = {
@@ -240,17 +247,17 @@ def main() -> None:
                       "auc_dia4mas": roc_auc_score(y[tarde], p[tarde]),
                       "auc_dentro_del_dia": comun})
     C = pd.DataFrame(filas)
-    print("\nMismo modelo con los niveles del dia colapsados:")
+    print("\nSame model with the day levels collapsed:")
     print(C.round(4).to_string(index=False))
     C.round(5).to_csv(TABLAS / "34_dias_colapsados.csv", index=False)
 
     d = C.set_index("modelo")
     dif = d.loc["M3_completo_dias_colapsados", "auc_dia4mas"] - d.loc["M3_completo", "auc_dia4mas"]
-    print(f"\nColapsar los niveles vacios mueve el AUC del modelo completo en {dif:+.4f}.")
-    print("Lectura: los coeficientes de los niveles sin eventos son encogimiento L2 y no")
-    print("se pueden leer como razones de momios; la prediccion no depende de ellos.")
-    print(f"\nTablas en {TABLAS}")
-    print("Analisis POST HOC pedido en revision.")
+    print(f"\nCollapsing the empty levels moves the AUC of the full model by {dif:+.4f}.")
+    print("Reading: the coefficients of the levels without events are L2 shrinkage and")
+    print("cannot be read as odds ratios; the prediction does not depend on them.")
+    print(f"\nTables in {TABLAS}")
+    print("POST HOC analysis requested in review.")
 
 
 if __name__ == "__main__":

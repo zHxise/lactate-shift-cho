@@ -1,51 +1,50 @@
-"""
-15 - Correcciones tras la auditoria independiente (octubre 2026).
+"""15 - Corrections after a verification review (October 2026).
 
-La auditoria de los scripts 11-13 encontro cuatro problemas. Este script los
-corrige y deja las cifras que se pueden reportar.
+The review of scripts 11-13 found four problems. This script fixes them and
+leaves the figures that can be reported.
 
-A. CONTROL DE CALIDAD DE GASES EN SANGRE
-   C75 dia 2 tiene pH = 0 y pCO2 = 0 con valores normales los dias 1 y 3:
-   es una medicion fallida, y como los datos son min-max define el "piso" de
-   toda la escala. Regla fijada antes de mirar resultados: una lectura de gases
-   es invalida si su pH cae a mas de 3 rangos intercuartiles (IQR) de los
-   cuartiles del dataset. Si es invalida se enmascaran pH, pCO2 y pO2 de esa
-   fila (es una sola medicion del gasometro). Los huecos se rellenan hacia
-   adelante como siempre (nunca con datos futuros).
-   Segunda regla (auditoria): un 0 exacto en pCO2 o pO2 se trata
-   como lectura faltante de esa variable. Hay 89 ceros de pCO2 (40 cultivos) y
-   156 de pO2 (35 cultivos), en bloques de dias seguidos, mientras que el
-   valor no nulo mas bajo de pCO2 es ~0.09: no son minimos reales sino
-   lecturas fallidas o ausentes. La regla del pH no los ve (en 30 de los 89
-   ceros de pCO2 el pH falta) y una regla de IQR sobre la propia pCO2 tampoco
-   (su cerca inferior es negativa).
-   Ademas, las razones de momios se reportan por IQR (RobustScaler) y no por
-   desviacion estandar: un solo valor extremo infla la desviacion estandar
-   pero casi no mueve el IQR.
+A. BLOOD GAS QUALITY CONTROL
+   C75 day 2 has pH = 0 and pCO2 = 0 with normal values on days 1 and 3: it is a
+   failed measurement, and since the data are min-max it defines the "floor" of
+   the whole scale. Rule fixed before looking at results: a gas reading is
+   invalid if its pH falls more than 3 interquartile ranges (IQR) from the
+   quartiles of the dataset. If it is invalid, pH, pCO2 and pO2 of that row are
+   masked (it is a single measurement of the gas analyser). Gaps are filled
+   forwards as usual (never with future data).
+   Second rule (added in the review): an exact 0 in pCO2 or pO2 is treated as a
+   missing reading of that variable. There are 89 pCO2 zeros (40 cultures) and
+   156 pO2 zeros (35 cultures), in blocks of consecutive days, while the lowest
+   non-zero pCO2 value is ~0.09: they are not real minima but failed or absent
+   readings. The pH rule does not see them (in 30 of the 89 pCO2 zeros pH is
+   missing) and neither would an IQR rule on pCO2 itself (its lower fence is
+   negative).
+   In addition, odds ratios are reported per IQR (RobustScaler) and not per
+   standard deviation: a single extreme value inflates the standard deviation
+   but hardly moves the IQR.
 
-B. METRICAS QUE CORRESPONDEN AL USO
-   El AUC agrupado de 0.92 incluye lo que el modelo sabe solo por el dia del
-   cultivo (0.83). Lo que importa es la MEJORA sobre el dia, con intervalo
-   por bootstrap de cultivos (no la variacion entre particiones). Tambien:
-   AUC dentro de cada dia (separa a los que hacen el shift ese dia de los que
-   no) y una alarma con umbral fijado de antemano (p >= 0.5).
+B. METRICS THAT MATCH THE USE
+   The pooled AUC of 0.92 includes what the model knows just from the culture day
+   (0.83). What matters is the IMPROVEMENT over day, with an interval by
+   bootstrap of cultures (not the variation between partitions). Also: AUC
+   within each day (it separates those that shift that day from those that do
+   not) and an alarm with a threshold fixed in advance (p >= 0.5).
 
-C. ASOCIACIONES POR GRUPO CON INTERVALOS
-   El criterio "misma direccion en los 3 grupos" tiene 25% de probabilidad
-   de cumplirse por azar. Se reemplaza por el intervalo de confianza de cada
-   variable dentro de cada grupo.
+C. ASSOCIATIONS BY GROUP WITH INTERVALS
+   The criterion "same direction in all 3 groups" has a 25% chance of being met
+   by chance. It is replaced by the confidence interval of each variable within
+   each group.
 
-D. TEMPERATURA: COMPARACION CONTRA EL AZAR Y AJUSTE POR CRECIMIENTO
-   - Cuantos cultivos con cambio de temperatura hacen el shift a +-1 dia del
-     cambio, comparado con lo que daria el azar (permutando los dias de
-     cambio entre cultivos, en general y dentro de cada grupo de volumen).
-   - Regresion del dia del shift contra la VCD del dia 3 y el dia del cambio
-     de temperatura: si el cambio de temperatura aporta algo una vez que se
-     sabe que tan rapido crecio el cultivo.
+D. TEMPERATURE: COMPARISON WITH CHANCE AND ADJUSTMENT FOR GROWTH
+   - How many cultures with a temperature change shift within ±1 day of the
+     change, compared with what chance would give (permuting the change days
+     across cultures, overall and within each volume group).
+   - Regression of the shift day on day-3 VCD and the day of the temperature
+     change: whether the temperature change adds anything once it is known how
+     fast the culture grew.
 
-Ejecutar:  python analysis/15_correcciones_auditoria.py
+Run:  python analysis/15_correcciones_auditoria.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import warnings
@@ -72,16 +71,16 @@ GASES = ["pH", "pCO2", "pO2"]
 
 
 # ---------------------------------------------------------------- A
-CEROS = ["pCO2", "pO2"]  # variables donde un 0 exacto es lectura fallida
+CEROS = ["pCO2", "pO2"]  # variables where an exact 0 is a failed reading
 
 
 def qc_gases(raw):
-    """Enmascara lecturas de gases invalidas.
+    """Mask invalid gas readings.
 
-    1) pH a mas de 3 IQR de los cuartiles -> se enmascaran pH, pCO2 y pO2 de la fila.
-    2) 0 exacto en pCO2 o pO2 -> se enmascara solo esa variable.
-    Las dos reglas no usan etiquetas; las cercas de la regla 1 se calculan con
-    todo el dataset (transductivo pero sin informacion del desenlace).
+    1) pH more than 3 IQR from the quartiles -> pH, pCO2 and pO2 of the row are masked.
+    2) exact 0 in pCO2 or pO2 -> only that variable is masked.
+    Neither rule uses labels; the fences of rule 1 are computed on the whole
+    dataset (transductive but with no outcome information).
     """
     raw = raw.copy()
     q1, q3 = raw["pH"].quantile([0.25, 0.75])
@@ -95,7 +94,7 @@ def qc_gases(raw):
 
 
 def resumen_ceros(raw):
-    """Cuantas lecturas en 0 exacto hay por variable (antes de enmascarar)."""
+    """How many exact-0 readings there are per variable (before masking)."""
     return pd.DataFrame([{"variable": g, "lecturas_cero": int((raw[g] == 0).sum()),
                           "cultivos": int(raw.loc[raw[g] == 0, "cult"].nunique()),
                           "con_pH_faltante": int(raw.loc[raw[g] == 0, "pH"].isna().sum())}
@@ -103,14 +102,14 @@ def resumen_ceros(raw):
 
 
 def modelo_robusto():
-    """Igual que el script 12, pero escalado por IQR en lugar de desviacion estandar."""
+    """Same as script 12, but scaled by IQR instead of standard deviation."""
     return Pipeline([("i", SimpleImputer(strategy="median")), ("s", RobustScaler()),
                      ("m", LogisticRegression(C=1.0, max_iter=2000))])
 
 
 # ---------------------------------------------------------------- B
 def predicciones_fuera_de_fold(pp, cols, n_rep=5):
-    """Promedio de las predicciones fuera de fold en n_rep particiones por cultivo."""
+    """Average of the out-of-fold predictions over n_rep partitions by culture."""
     acum = np.zeros(len(pp))
     for rep in range(n_rep):
         cv = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED + rep)
@@ -121,7 +120,7 @@ def predicciones_fuera_de_fold(pp, cols, n_rep=5):
 
 
 def bootstrap_auc(pp, p_a, p_b, n=N_BOOT_AUC):
-    """IC de AUC(b) y de AUC(b) - AUC(a) remuestreando cultivos completos."""
+    """CI of AUC(b) and of AUC(b) - AUC(a) resampling whole cultures."""
     rng = np.random.default_rng(SEED)
     cultivos = pp["cult"].unique()
     idx = {c: np.where(pp["cult"].to_numpy() == c)[0] for c in cultivos}
@@ -138,11 +137,11 @@ def bootstrap_auc(pp, p_a, p_b, n=N_BOOT_AUC):
 
 
 def alarma(pp, p, umbral=0.5):
-    """Primer dia en que el riesgo predicho supera el umbral, contra el dia real."""
+    """First day on which the predicted risk exceeds the threshold, against the true day."""
     res = {"exacto": 0, "antes": 0, "sin_alarma_a_tiempo": 0}
     for _, g in pp.assign(p=p).groupby("cult"):
         if g["y"].sum() == 0:
-            continue  # censurados: no hay dia real
+            continue  # censored: there is no true day
         dia_real = int(g.loc[g["y"] == 1, "dia"].iloc[0])
         alarmas = g.loc[g["p"] >= umbral, "dia"]
         if alarmas.empty:
@@ -156,7 +155,7 @@ def alarma(pp, p, umbral=0.5):
 
 # ---------------------------------------------------------------- C
 def razones_momios(pp, cols, variables, n_boot=N_BOOT_OR):
-    """OR por IQR con IC por bootstrap de cultivos."""
+    """OR per IQR with CI by bootstrap of cultures."""
     full = modelo_robusto().fit(pp[cols], pp["y"])
     coef = pd.Series(full.named_steps["m"].coef_[0], index=cols)
     rng = np.random.default_rng(SEED)
@@ -195,7 +194,7 @@ def temperatura(raw, et):
         nulo_g.append(dentro(t["dia"].to_numpy(), td.to_numpy()))
     nulo_g = np.array(nulo_g)
 
-    # Regresion: dia del shift ~ VCD dia 3 + dia del cambio de temperatura
+    # Regression: shift day ~ day-3 VCD + day of temperature change
     tt = t.dropna(subset=["vcd_d3"])
     y = tt["dia"].to_numpy()
     filas = []
@@ -211,7 +210,7 @@ def temperatura(raw, et):
     reg = pd.DataFrame(filas)
     ic_t = np.percentile(boot, [2.5, 97.5])
 
-    # Grupo 0.00202: contraste con / sin cambio de temperatura, crudo y ajustado por VCD dia 3
+    # Group 0.00202: with / without temperature change contrast, crude and adjusted for day-3 VCD
     g = d[(d["grupo"] == 0.00202)].dropna(subset=["vcd_d3"])
     crudo = g.loc[g["tshift"] == 1, "dia"].mean() - g.loc[g["tshift"] == 0, "dia"].mean()
     aj = LinearRegression().fit(g[["tshift", "vcd_d3"]], g["dia"]).coef_[0]
@@ -223,10 +222,12 @@ def temperatura(raw, et):
 
 
 def cambios_junto_al_lactato(raw_l):
-    """Correlacion (Spearman) entre el cambio diario del lactato y el de cada variable,
-    dentro de cada cultivo. Si pH o pCO2 se mueven junto con el lactato (por ejemplo,
-    porque el control de pH responde al acido), sus razones de momios pueden reflejar
-    en parte la propia dinamica del lactato aunque el lactato no entre al modelo."""
+    """Correlation (Spearman) between the daily change of lactate and that of each
+    variable, within each culture. If pH or pCO2 move together with lactate (for
+    example, because pH control responds to the acid), their odds ratios may partly
+    reflect the dynamics of lactate itself even though lactate does not enter the
+    model.
+    """
     r = raw_l.sort_values(["cult", "day"])
     d = r.groupby("cult")[["[Lactate]", "pH", "pCO2", "Osmolality", "VCD"]].diff()
     filas = []
@@ -240,9 +241,9 @@ def main() -> None:
     raw = cargar("Raw Data")
     et = pd.read_csv(TABLAS / "etiquetas_evento_tasa.csv", index_col="cult")
 
-    print("=== A. Control de calidad de gases ===")
+    print("=== A. Gas quality control ===")
     raw_l, registro = qc_gases(raw)
-    print("lecturas enmascaradas (regla de 3 IQR sobre el pH):")
+    print("masked readings (3 IQR rule on pH):")
     print(registro.to_string(index=False))
     registro.to_csv(TABLAS / "qc_gases_enmascarados.csv", index=False)
     ceros = resumen_ceros(raw)
@@ -255,34 +256,34 @@ def main() -> None:
     medic = list(est.MEDICIONES.values()) + ["dvcd"]
     m3 = dia + receta + medic
 
-    print("\n=== B. Metricas (adelanto 1 dia, datos limpios, escalado por IQR) ===")
+    print("\n=== B. Metrics (1-day lead, clean data, IQR scaling) ===")
     p0 = predicciones_fuera_de_fold(pp, dia)
     p3 = predicciones_fuera_de_fold(pp, m3)
     auc0, auc3 = roc_auc_score(pp["y"], p0), roc_auc_score(pp["y"], p3)
     ic3, ic_dif = bootstrap_auc(pp, p0, p3)
-    print(f"AUC solo dia {auc0:.3f} | M3 {auc3:.3f} (IC 95% {ic3[0]:.3f}-{ic3[1]:.3f})")
-    print(f"mejora sobre el dia: {auc3 - auc0:+.3f} (IC 95% {ic_dif[0]:+.3f} a {ic_dif[1]:+.3f})")
+    print(f"AUC day only {auc0:.3f} | M3 {auc3:.3f} (95% CI {ic3[0]:.3f}-{ic3[1]:.3f})")
+    print(f"improvement over day: {auc3 - auc0:+.3f} (95% CI {ic_dif[0]:+.3f} to {ic_dif[1]:+.3f})")
     por_dia = []
     for d_, g in pp.assign(p0=p0, p3=p3).groupby("dia"):
         if g["y"].sum() >= 5 and (g["y"] == 0).sum() >= 5:
             por_dia.append({"dia": d_, "eventos": int(g["y"].sum()), "en_riesgo": len(g),
                             "auc_M3": roc_auc_score(g["y"], g["p3"])})
     por_dia = pd.DataFrame(por_dia)
-    print("\nAUC dentro de cada dia (solo dias con >= 5 eventos y >= 5 sin evento):")
+    print("\nAUC within each day (only days with >= 5 events and >= 5 without):")
     print(por_dia.round(3).to_string(index=False))
     al0, al3 = alarma(pp, p0), alarma(pp, p3)
-    print(f"\nalarma p >= 0.5 (primer dia en que se dispara): solo dia {al0} | M3 {al3}")
+    print(f"\nalarm p >= 0.5 (first day it fires): day only {al0} | M3 {al3}")
     pd.DataFrame([{"modelo": "solo dia", "auc": auc0, **al0},
                   {"modelo": "M3", "auc": auc3, "auc_ic_bajo": ic3[0], "auc_ic_alto": ic3[1],
                    "mejora": auc3 - auc0, "mejora_ic_bajo": ic_dif[0], "mejora_ic_alto": ic_dif[1], **al3}]
                  ).round(3).to_csv(TABLAS / "metricas_corregidas.csv", index=False)
     por_dia.round(3).to_csv(TABLAS / "auc_por_dia.csv", index=False)
 
-    print("\n=== C. Razones de momios por IQR (M3, datos limpios) ===")
+    print("\n=== C. Odds ratios per IQR (M3, clean data) ===")
     variables = receta + medic
     conjunto = razones_momios(pp, m3, variables)
     conjunto["ic_excluye_1"] = (conjunto["ic_bajo"] > 1) | (conjunto["ic_alto"] < 1)
-    print("todos los cultivos:")
+    print("all cultures:")
     print(conjunto.round(2).to_string())
     filas = []
     for gr, n in pp.groupby("grupo")["cult"].nunique().items():
@@ -295,30 +296,30 @@ def main() -> None:
             filas.append({"grupo": f"{gr:.5f}", "cultivos": n, "variable": v, **fila.to_dict(),
                           "ic_excluye_1": (fila["ic_bajo"] > 1) or (fila["ic_alto"] < 1)})
     por_grupo = pd.DataFrame(filas)
-    print("\npor grupo de volumen (IC por bootstrap de cultivos dentro del grupo):")
+    print("\nby volume group (CI by bootstrap of cultures within the group):")
     print(por_grupo.pivot(index="variable", columns="grupo", values="or_por_iqr").round(2).to_string())
-    print("IC que excluye 1:")
+    print("CI excluding 1:")
     print(por_grupo.pivot(index="variable", columns="grupo", values="ic_excluye_1").to_string())
     conjunto.round(3).to_csv(TABLAS / "or_por_iqr_conjunto.csv")
     por_grupo.round(3).to_csv(TABLAS / "or_por_iqr_por_grupo.csv", index=False)
 
     cj = cambios_junto_al_lactato(raw_l)
-    print("\ncambio diario de cada variable vs cambio diario del lactato (dentro de cultivo):")
+    print("\ndaily change of each variable vs daily change of lactate (within culture):")
     print(cj.round(2).to_string(index=False))
     cj.round(3).to_csv(TABLAS / "cambios_junto_al_lactato.csv", index=False)
 
-    print("\n=== D. Temperatura: contra el azar y ajustada por crecimiento ===")
+    print("\n=== D. Temperature: against chance and adjusted for growth ===")
     t = temperatura(raw, et)
-    print(f"{t['n']} cultivos con cambio de temperatura y shift: {t['observado']:.0%} a +-1 dia")
-    print(f"  azar (permutando dias de cambio): {t['nulo_media']:.0%}, p = {t['p']:.3f}")
-    print(f"  azar dentro de cada grupo de volumen: {t['nulo_grupo_media']:.0%}, p = {t['p_grupo']:.3f}")
-    print("\nregresion del dia del shift:")
+    print(f"{t['n']} cultures with temperature change and shift: {t['observado']:.0%} within ±1 day")
+    print(f"  chance (permuting change days): {t['nulo_media']:.0%}, p = {t['p']:.3f}")
+    print(f"  chance within each volume group: {t['nulo_grupo_media']:.0%}, p = {t['p_grupo']:.3f}")
+    print("\nregression of the shift day:")
     print(t["reg"].round(3).to_string(index=False))
-    print(f"coeficiente del dia de cambio de temperatura (con VCD dia 3): IC 95% "
-          f"{t['ic_coef_tshift'][0]:.2f} a {t['ic_coef_tshift'][1]:.2f}")
-    print(f"\ngrupo 0.00202: diferencia de dia del shift con vs sin cambio de T: cruda {t['g_crudo']:.2f}, "
-          f"ajustada por VCD dia 3 {t['g_ajustado']:.2f} dias")
-    print("VCD dia 3 por grupo de receta (min, mediana, max) -> poco traslape = el ajuste extrapola:")
+    print(f"coefficient of the temperature change day (with day-3 VCD): 95% CI "
+          f"{t['ic_coef_tshift'][0]:.2f} to {t['ic_coef_tshift'][1]:.2f}")
+    print(f"\ngroup 0.00202: difference in shift day with vs without T change: crude {t['g_crudo']:.2f}, "
+          f"adjusted for day-3 VCD {t['g_ajustado']:.2f} days")
+    print("day-3 VCD by recipe group (min, median, max) -> little overlap = the adjustment extrapolates:")
     print(t["g_vcd"].round(3).to_string())
     pd.DataFrame([{"n": t["n"], "observado": t["observado"], "azar": t["nulo_media"], "p": t["p"],
                    "azar_dentro_grupo": t["nulo_grupo_media"], "p_grupo": t["p_grupo"],

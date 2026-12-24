@@ -1,54 +1,49 @@
-"""
-31 - El benchmark con participantes ajenos.
+"""31 - The benchmark with outside participants.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-La objecion central de la ultima ronda de revision, hecha por cuatro revisores
-por separado: el articulo se titula "benchmarking" y el protocolo nunca se
-aplica a ningun modelo que no sea el propio. Un benchmark con un solo
-participante no es un benchmark.
+The central objection that can be made: the article is titled "benchmarking" and
+the protocol is never applied to any model other than its own. A benchmark with a
+single participant is not a benchmark.
 
-Este script pone a competir, bajo el MISMO protocolo congelado (evento con
-censura en tiempo discreto, StratifiedGroupKFold 5x5 agrupado por cultivo,
-semilla 0, IC por bootstrap de cultivos), las hipotesis publicadas sobre que
-anticipa el lactate shift. Cada una se implementa como una version REDUCIDA
-con las variables que este conjunto tiene; no es el modelo de esos autores,
-es su SENAL evaluada aqui. Eso se declara como limitacion y no se disimula:
-ninguno de esos grupos publico codigo que se pueda correr sobre estos datos,
-y sus variables de entrada (regimen de alimentacion, oxigeno disuelto medido,
-transcriptoma) no estan todas aqui.
+This script puts in competition, under the SAME frozen protocol (discrete-time
+event with censoring, StratifiedGroupKFold 5x5 grouped by culture, seed 0, CI by
+bootstrap of cultures), the published hypotheses about what anticipates the
+lactate shift. Each one is implemented as a REDUCED version with the variables
+this set has; it is not the model of those authors, it is their SIGNAL evaluated
+here. That is declared as a limitation and not concealed: none of those groups
+published code that can be run on these data, and their input variables (feeding
+regime, measured dissolved oxygen, transcriptome) are not all here.
 
-Participantes:
-  B0  Calendario solo                          referencia del protocolo
-  B1  Zalai et al. (2015)        receta de pH y temperatura
-  B2  Li et al. (2026)           pH y su cambio diario (su senal de deteccion)
-  B3  Okamura et al. (2024a)     oxigeno y agotamiento de glutamina
-  B4  Kotidis et al. (2019)      freno por el propio lactato
-  B5  Sietaram et al. (2025)     umbral de glucosa
-  B6  Torres et al. (2024)       agotamiento de glutamina
-  B7  Ben Yahia et al. (2016)    quiebre lineal segmentado de la trayectoria
-  B8  Este trabajo, 4 variables  dia, VCD, cambio de VCD, pH
-  B9  Este trabajo, 23 variables modelo completo
+Participants:
+  B0  Calendar only                            protocol reference
+  B1  Zalai et al. (2015)        pH and temperature recipe
+  B2  Li et al. (2026)           pH and its daily change (their detection signal)
+  B3  Okamura et al. (2024a)     oxygen and glutamine depletion
+  B4  Kotidis et al. (2019)      brake by lactate itself
+  B5  Sietaram et al. (2025)     glucose threshold
+  B6  Torres et al. (2025)       glutamine depletion
+  B7  Ben Yahia et al. (2017)    segmented linear break of the trajectory
+  B8  This work, 4 variables     day, VCD, change of VCD, pH
+  B9  This work, 23 variables    full model
 
-B7 es el unico que no es una regresion de riesgo: se reimplementa de verdad.
-Para cada cultivo y cada dia d, se ajusta por minimos cuadrados un modelo de
-dos rectas al lactato de los dias 1..d, con el quiebre buscado en una rejilla,
-y el puntaje de riesgo es el dia del quiebre estimado leido al reves (cuanto
-mas cerca queda el quiebre, mayor el riesgo). Solo usa datos hasta hoy, igual
-que todos los demas.
+B7 is the only one that is not a risk regression: it is truly reimplemented. For
+each culture and each day d, a two-line model is fitted by least squares to the
+lactate of days 1..d, with the break searched on a grid, and the risk score is
+the estimated break day read backwards (the closer the break, the higher the
+risk). It only uses data up to today, like all the others.
 
-Las metricas son las mismas para todos, que es el punto del protocolo:
-AUC en los dias >= 4, AUC dentro del dia fuera de fold, AUC dentro del dia con
-todos los datos, el sesgo de exclusion como la diferencia entre las dos, y
-eventos por parametro.
+The metrics are the same for all, which is the point of the protocol: AUC on days
+>= 4, within-day AUC out of fold, within-day AUC with all data, the exclusion
+bias as the difference between the two, and events per parameter.
 
-SALIDA
+OUTPUT
    outputs/tablas/31_benchmark_externos.csv
    outputs/tablas/31_benchmark_difs.csv
 
-Ejecutar:  python analysis/31_benchmark_externos.py
+Run:  python analysis/31_benchmark_externos.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -76,14 +71,14 @@ DIA_MINIMO = 4
 
 
 def quiebre_segmentado(dias: np.ndarray, valores: np.ndarray) -> float:
-    """Dia del quiebre de dos rectas ajustadas al lactato observado hasta hoy.
+    """Break day of two lines fitted to the lactate observed up to today.
 
-    Ben Yahia et al. (2016) localizan los puntos de quiebre metabolicos de un
-    fed-batch de CHO con modelos lineales segmentados. Aqui se reimplementa esa
-    idea con lo unico que hay en este conjunto: la serie de lactato. Para cada
-    quiebre candidato k se ajusta y = a + b*t + c*max(t-k, 0) y se queda el k
-    con menor suma de cuadrados. Devuelve ese k. Si hay menos de cuatro puntos
-    no hay quiebre que estimar y devuelve NaN.
+    Ben Yahia et al. (2017) locate the metabolic break points of a CHO fed-batch with
+    segmented linear models. That idea is reimplemented here with the only thing
+    available in this set: the lactate series. For each candidate break k,
+    y = a + b*t + c*max(t-k, 0) is fitted and the k with the smallest sum of squares
+    is kept. Returns that k. With fewer than four points there is no break to
+    estimate and it returns NaN.
     """
     m = np.isfinite(valores)
     t, y = dias[m].astype(float), valores[m].astype(float)
@@ -96,17 +91,17 @@ def quiebre_segmentado(dias: np.ndarray, valores: np.ndarray) -> float:
         if rank < 3:
             continue
         sse = float(np.sum((y - X @ beta) ** 2))
-        # solo cuenta como quiebre si la segunda recta baja respecto de la primera
+        # it only counts as a break if the second line goes down relative to the first
         if beta[2] < 0 and sse < mejor_sse:
             mejor, mejor_sse = float(k), sse
     if not np.isfinite(mejor):
-        # sin quiebre a la baja: el cultivo todavia sube, riesgo minimo
+        # without a downward break: the culture is still rising, minimum risk
         return float(t.max() + 10.0)
     return mejor
 
 
 def puntaje_ben_yahia(pp: pd.DataFrame, lac_serie: pd.Series) -> np.ndarray:
-    """Riesgo diario segun el quiebre extrapolado, solo con datos hasta hoy."""
+    """Daily risk according to the extrapolated break, only with data up to today."""
     p = np.full(len(pp), np.nan)
     for i, (cult, dia) in enumerate(zip(pp["cult"], pp["dia"])):
         hist = lac_serie.loc[cult]
@@ -115,7 +110,7 @@ def puntaje_ben_yahia(pp: pd.DataFrame, lac_serie: pd.Series) -> np.ndarray:
         if not np.isfinite(k):
             p[i] = 0.0
         else:
-            # cuanto mas cerca el quiebre del dia de hoy, mayor el riesgo
+            # the closer the break to today, the higher the risk
             p[i] = 1.0 / (1.0 + max(k - dia, 0.0))
     return p
 
@@ -160,13 +155,13 @@ def main() -> None:
     dentro = {k: c15.modelo_robusto().fit(pp[v], pp["y"]).predict_proba(pp[v])[:, 1]
               for k, v in participantes.items()}
 
-    # B7 no se ajusta: es una regla, asi que no tiene version fuera de fold ni
-    # dentro de muestra distintas. Se evalua la misma serie en las dos columnas.
+    # B7 is not fitted: it is a rule, so it has no distinct out-of-fold and in-sample
+    # versions. The same series is evaluated in both columns.
     lac_serie = lac.copy()
     p7 = puntaje_ben_yahia(pp, lac_serie)
     pred["B7_BenYahia2016_quiebre_segmentado"] = p7
     dentro["B7_BenYahia2016_quiebre_segmentado"] = p7
-    participantes["B7_BenYahia2016_quiebre_segmentado"] = []  # 0 parametros ajustados
+    participantes["B7_BenYahia2016_quiebre_segmentado"] = []  # 0 fitted parameters
 
     orden = ["B0_calendario (referencia del protocolo)", "B1_Zalai2015_receta_pH_T",
              "B2_Li2026_pH", "B3_Okamura2024a_O2_glutamina", "B4_Kotidis2019_freno_lactato",
@@ -206,15 +201,15 @@ def main() -> None:
                      "ic_excluye_0": bool(ic[0] > 0 or ic[1] < 0)})
     difs = pd.DataFrame(difs)
 
-    print(f"{len(pp)} filas, {pp['cult'].nunique()} cultivos, {n_ev} eventos\n")
-    print("=== Benchmark: hipotesis publicadas bajo el mismo protocolo congelado ===")
+    print(f"{len(pp)} rows, {pp['cult'].nunique()} cultures, {n_ev} events\n")
+    print("=== Benchmark: published hypotheses under the same frozen protocol ===")
     print(res.round(4).to_string(index=False))
-    print("\n=== Diferencias contra el modelo completo (IC 95%, bootstrap de cultivos) ===")
+    print("\n=== Differences against the full model (95% CI, bootstrap of cultures) ===")
     print(difs.round(4).to_string(index=False))
 
     res.round(5).to_csv(TABLAS / "31_benchmark_externos.csv", index=False)
     difs.round(5).to_csv(TABLAS / "31_benchmark_difs.csv", index=False)
-    print(f"\nEscrito en {TABLAS}/31_benchmark_externos.csv y 31_benchmark_difs.csv")
+    print(f"\nWritten to {TABLAS}/31_benchmark_externos.csv and 31_benchmark_difs.csv")
 
 
 if __name__ == "__main__":

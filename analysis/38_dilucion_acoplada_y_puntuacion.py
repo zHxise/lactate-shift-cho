@@ -1,50 +1,48 @@
-"""
-38 - Dos pendientes de la ronda 8: la dilucion realista y que la puntuacion de
-     la pregunta operativa no es una probabilidad.
+"""38 - Two pending items: realistic dilution and the fact that the score of the
+     operational question is not a probability.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-A. LA DILUCION SOLO SE PROBABA UNIFORME Y HASTA 5%.
+A. DILUTION WAS ONLY TESTED UNIFORM AND UP TO 5%.
 
-   La tasa especifica q = (dL + D*L)/IVCD ignora la dilucion por alimentacion,
-   porque el regimen de alimentacion no esta en el dataset. La sensibilidad
-   publicada la supone CONSTANTE y llega hasta 5% diario. Dos objeciones de la
-   revision, las dos justas:
+   The specific rate q = (dL + D*L)/IVCD ignores feed dilution, because the
+   feeding regime is not in the dataset. The published sensitivity assumes it
+   CONSTANT and goes up to 5% per day. Two objections, both fair:
 
-   1. En un fed-batch industrial la dilucion diaria puede pasar del 5%.
-   2. Y no es constante: la alimentacion se acopla a la demanda de las celulas,
-      asi que crece con el VCD y es casi nula los primeros dias. Una dilucion
-      uniforme reparte el efecto donde no lo hay y lo quita de donde si.
+   1. In an industrial fed-batch daily dilution can exceed 5%.
+   2. And it is not constant: feeding is coupled to cell demand, so it grows with
+      VCD and is almost nil in the first days. A uniform dilution spreads the
+      effect where there is none and removes it from where there is.
 
-   Aqui se prueban las dos cosas: uniforme hasta 15% diario, y acoplada al VCD
-   con D(t) = D_pico * X(t)/max(X), que es la forma mas simple que respeta "se
-   alimenta cuando hay celulas que alimentar". En la acoplada D_pico es la
-   dilucion del dia de maximo VCD, asi que su promedio sobre el cultivo es
-   bastante menor: es la comparacion honesta contra una uniforme del mismo pico,
-   no del mismo promedio, y por eso se reporta tambien el promedio.
+   Here both are tested: uniform up to 15% per day, and coupled to VCD with
+   D(t) = D_peak * X(t)/max(X), which is the simplest form that respects "one
+   feeds when there are cells to feed". In the coupled one D_peak is the dilution
+   of the day of maximum VCD, so its average over the culture is considerably
+   smaller: it is the honest comparison against a uniform one of the same peak,
+   not of the same average, and that is why the average is also reported.
 
-   El dia se recalcula con la MISMA definicion del manuscrito, incluido el
-   ajuste al maximo crudo, y se compara contra D = 0, que es la etiqueta.
+   The day is recomputed with the SAME definition of the manuscript, including
+   the adjustment to the raw maximum, and compared against D = 0, which is the
+   label.
 
-B. LA PUNTUACION DE LA SECCION 3.9 NO ES UNA PROBABILIDAD.
+B. THE SCORE OF SECTION 3.9 IS NOT A PROBABILITY.
 
-   El producto de las probabilidades diarias de no girar, con las mediciones
-   del dia 4 congeladas, se presenta como "la probabilidad de que el cultivo
-   siga produciendo lactato el dia 7". El manuscrito ya declara que no esta
-   calibrada (pendiente 0.84, intercepto -2.92) y que los umbrales del 5% al
-   30% caben entre 0.9964 y 0.9815. Un revisor puso el dedo en que eso no es
-   una salvedad menor: la mediana predicha y la frecuencia observada difieren
-   por un factor grande, asi que la cantidad sirve para ORDENAR y no para
-   decidir con un umbral nominal. Aqui se mide ese factor para poder escribirlo
-   con numero en vez de con adjetivo.
+   The product of the daily probabilities of not shifting, with the day-4
+   measurements frozen, is presented as "the probability that the culture still
+   produces lactate on day 7". The manuscript already declares that it is not
+   calibrated (slope 0.84, intercept -2.92) and that the thresholds from 5% to
+   30% fit between 0.9964 and 0.9815. That is not a minor caveat: the median
+   predicted and the observed frequency differ by a large factor, so the quantity
+   serves to RANK and not to decide with a nominal threshold. Here that factor is
+   measured so it can be written with a number instead of an adjective.
 
-SALIDA
+OUTPUT
    outputs/tablas/38_dilucion_acoplada.csv
    outputs/tablas/38_puntuacion_operativa.csv
 
-Ejecutar:  python analysis/38_dilucion_acoplada_y_puntuacion.py
+Run:  python analysis/38_dilucion_acoplada_y_puntuacion.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -69,16 +67,16 @@ CAIDA_MIN = 0.15
 
 
 def _tasa_mod():
-    """El modulo de tasas que usa el script 11, sea cual sea su ruta."""
+    """The rate module used by script 11, whatever its path."""
     return sys.modules[s11.__module__].tasa if hasattr(s11, "tasa") else s11.tasa
 
 
 def tasas_D_variable(dias, lac, vcd, D):
-    """Igual que tasa.tasas, pero D puede ser un vector por intervalo.
+    """Same as tasa.tasas, but D can be a vector per interval.
 
-    Se reimplementa aqui en vez de tocar la libreria, porque la libreria esta
-    cubierta por los 63 tests y la etiqueta publicada sale de ella. D escalar
-    reproduce exactamente la version de la libreria; se comprueba abajo.
+    It is reimplemented here instead of touching the library, because the library is
+    covered by the 63 tests and the published label comes from it. A scalar D
+    reproduces exactly the library version; it is checked below.
     """
     t = s11.tasa
     d, L = regularize(dias, lac)
@@ -95,7 +93,7 @@ def tasas_D_variable(dias, lac, vcd, D):
 
 
 def dia_shift(dias, lac, vcd, D):
-    """El dia del shift con la definicion del manuscrito, con D escalar o vector."""
+    """The shift day with the manuscript definition, with scalar or vector D."""
     d_ini, q = tasas_D_variable(dias, lac, vcd, D)
     _, L_crudo = regularize(dias, lac)
     L_suave = smooth(L_crudo, s11.tasa.SUAVIZADO)
@@ -116,7 +114,7 @@ def dia_shift(dias, lac, vcd, D):
 
 
 def perfil_acoplado(dias, vcd, d_pico):
-    """D(t) por intervalo, proporcional al VCD del intervalo, con pico d_pico."""
+    """D(t) per interval, proportional to the interval VCD, with peak d_pico."""
     _, X = regularize(dias, vcd)
     xm = (X[:-1] + X[1:]) / 2
     mx = np.nanmax(xm)
@@ -126,7 +124,7 @@ def perfil_acoplado(dias, vcd, d_pico):
 
 
 def parte_a():
-    print("=== A. Dilucion uniforme hasta 15% y acoplada al VCD ===")
+    print("=== A. Uniform dilution up to 15% and coupled to VCD ===")
     raw = cargar("Raw Data")
     et = pd.read_csv(TABLAS / "etiquetas_evento_tasa.csv", index_col="cult")
     validos = et.index[~et["excluir"]]
@@ -137,13 +135,13 @@ def parte_a():
         if len(g) >= 4:
             series[cult] = (g["day"].to_numpy(), g["[Lactate]"].to_numpy(), g["VCD"].to_numpy())
 
-    # Comprobacion: con D escalar esto tiene que dar la etiqueta publicada.
+    # Check: with scalar D this must give the published label.
     iguales = sum(
         1 for c in validos if c in series
         and (np.isnan(dia_shift(*series[c], 0.0)) and np.isnan(et.loc[c, "dia_D0.00"])
              or dia_shift(*series[c], 0.0) == et.loc[c, "dia_D0.00"]))
-    print(f"  Control: la reimplementacion con D = 0 reproduce la etiqueta publicada "
-          f"en {iguales} de {len(validos)} cultivos.")
+    print(f"  Control: the reimplementation with D = 0 reproduces the published label "
+          f"in {iguales} of {len(validos)} cultures.")
 
     filas = []
     escenarios = [("uniforme", d) for d in (0.02, 0.05, 0.07, 0.10, 0.15)]
@@ -180,32 +178,32 @@ def parte_a():
         f = filas[-1]
         extra = (f" (promedio {f['dilucion_promedio']:.1%})"
                  if forma == "acoplada_al_vcd" else "")
-        print(f"  {forma:16s} pico {d_val:.0%}{extra}: mismo dia {mismo} de {pareados}, "
-              f"dentro de un dia {dentro} de {pareados}, maximo {f['dif_maxima']:.0f} dias")
+        print(f"  {forma:16s} peak {d_val:.0%}{extra}: same day {mismo} of {pareados}, "
+              f"within one day {dentro} of {pareados}, maximum {f['dif_maxima']:.0f} days")
 
     out = pd.DataFrame(filas)
     out.to_csv(TABLAS / "38_dilucion_acoplada.csv", index=False)
     u = out[(out.forma == "uniforme") & (out.dilucion == 0.10)].iloc[0]
     a = out[(out.forma == "acoplada_al_vcd") & (out.dilucion == 0.10)].iloc[0]
-    print(f"\n  Lectura: con el mismo pico de 10%, la acoplada al VCD conserva el dia en "
-          f"{a['mismo_dia']} de {a['cultivos_pareados']} y la uniforme en "
-          f"{u['mismo_dia']} de {u['cultivos_pareados']}. "
-          + ("La acoplada es mas benigna, que es lo esperado: su promedio es menor y "
-             "concentra la correccion despues del pico de VCD, que es donde el lactato "
-             "ya esta cayendo."
+    print(f"\n  Reading: with the same 10% peak, the VCD-coupled one keeps the day in "
+          f"{a['mismo_dia']} of {a['cultivos_pareados']} and the uniform one in "
+          f"{u['mismo_dia']} of {u['cultivos_pareados']}. "
+          + ("The coupled one is milder, which is expected: its average is smaller and "
+             "it concentrates the correction after the VCD peak, which is where lactate "
+             "is already falling."
              if a["mismo_dia"] >= u["mismo_dia"] else
-             "La acoplada es MAS severa que la uniforme del mismo pico, asi que la "
-             "sensibilidad publicada subestima el efecto."))
+             "The coupled one is MORE severe than the uniform one of the same peak, so the "
+             "published sensitivity underestimates the effect."))
     return out
 
 
 def parte_b():
-    """La puntuacion de la 3.9 contra la frecuencia observada."""
-    print("\n=== B. La puntuacion de la seccion 3.9 no es una probabilidad ===")
+    """The score of 3.9 against the observed frequency."""
+    print("\n=== B. The score of section 3.9 is not a probability ===")
     d = pd.read_csv(TABLAS / "28_pregunta_operativa.csv")
-    # El CSV no guarda la puntuacion cultivo por cultivo, pero si el umbral de
-    # cada fraccion marcada, y el umbral de la fraccion 0.50 ES la mediana de la
-    # puntuacion: es el valor que deja la mitad de los cultivos arriba.
+    # The CSV does not store the score culture by culture, but it does the threshold
+    # of each flagged fraction, and the threshold of fraction 0.50 IS the median of the
+    # score: it is the value that leaves half the cultures above.
     um = d[d["fraccion_marcada"].notna()].set_index("fraccion_marcada")["umbral"]
     disc = d[d["detalle"].astype(str).str.startswith("AUC")].iloc[0]
     n, ev = int(disc["n"]), int(disc["eventos"])
@@ -221,14 +219,14 @@ def parte_b():
         "rango_intercuartil": round(float(um.loc[0.25] - um.loc[0.75]), 4),
         "factor_mediana_sobre_observada": round(mediana / obs, 2),
     }
-    print(f"  {n} cultivos, {ev} siguen produciendo el dia 7: frecuencia observada {obs:.2f}.")
-    print(f"  La puntuacion tiene mediana {mediana:.4f} y su mitad central va de "
-          f"{fila['cuartil_inferior']:.4f} a {fila['cuartil_superior']:.4f}, "
-          f"o sea {fila['rango_intercuartil']:.4f} de ancho.")
-    print(f"  La mediana es {fila['factor_mediana_sobre_observada']:.2f} veces la frecuencia "
-          f"observada. La cantidad ORDENA bien (AUC {disc['valor']:.3f}) y no es una "
-          f"probabilidad: leida como tal diria que casi todos los cultivos siguen "
-          f"produciendo, cuando lo hacen {obs:.0%}.")
+    print(f"  {n} cultures, {ev} still produce on day 7: observed frequency {obs:.2f}.")
+    print(f"  The score has median {mediana:.4f} and its central half goes from "
+          f"{fila['cuartil_inferior']:.4f} to {fila['cuartil_superior']:.4f}, "
+          f"that is {fila['rango_intercuartil']:.4f} wide.")
+    print(f"  The median is {fila['factor_mediana_sobre_observada']:.2f} times the observed "
+          f"frequency. The quantity RANKS well (AUC {disc['valor']:.3f}) and is not a "
+          f"probability: read as such it would say that almost all cultures keep "
+          f"producing, when {obs:.0%} do.")
     out = pd.DataFrame([fila])
     out.to_csv(TABLAS / "38_puntuacion_operativa.csv", index=False)
     return out
@@ -237,7 +235,7 @@ def parte_b():
 def main() -> None:
     parte_a()
     parte_b()
-    print("\nEscrito: outputs/tablas/38_dilucion_acoplada.csv, 38_puntuacion_operativa.csv")
+    print("\nWritten: outputs/tablas/38_dilucion_acoplada.csv, 38_puntuacion_operativa.csv")
 
 
 if __name__ == "__main__":

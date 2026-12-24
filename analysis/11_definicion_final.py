@@ -1,48 +1,48 @@
-"""
-11 - Definicion final del shift (por tasa especifica) y conjunto de modelado sin sesgo.
+"""11 - Final definition of the shift (by specific rate) and unbiased modelling set.
 
-Este script cierra el paso 1 del plan acordado tras la asesoria de octubre:
+This script closes step 1 of the plan agreed after the October advice:
 
-A. DEFINICION DEL EVENTO POR TASA ESPECIFICA
-   El shift es el ultimo dia de produccion neta de lactato por celula: el
-   inicio del primer intervalo en que la tasa especifica q (script 10) es
-   negativa durante 2 intervalos seguidos. Como la serie se suaviza con una
-   media movil centrada (que desplaza el maximo), el dia se ajusta al maximo
-   de la serie sin suavizar dentro de +-1 dia, igual que refine_peak en la
-   regla por concentracion.
-   Se calcula con dilucion 0 y, como sensibilidad, con 2% y 5% por dia.
+A. EVENT DEFINITION BY SPECIFIC RATE
+   The shift is the last day of net per-cell lactate production: the start of
+   the first interval in which the specific rate q (script 10) is negative for
+   2 consecutive intervals. Since the series is smoothed with a centred moving
+   average (which shifts the maximum), the day is adjusted to the maximum of the
+   unsmoothed series within ±1 day, as refine_peak does in the concentration
+   rule.
+   Computed with dilution 0 and, as sensitivity, with 2% and 5% per day.
 
-   Filtro de ruido: con solo "q negativa 2 intervalos" se colaban mesetas con
-   oscilaciones (C100: baja 9% y vuelve a subir). Por eso se exige ademas que
-   el lactato (suavizado) baje al menos 15% desde ese maximo antes de volver a
-   superarlo. 15% es unas 3 veces el error analitico tipico de una medicion de
-   lactato (~5%); no es el 30% de antes, que dejaba fuera shifts suaves reales
-   (la validacion externa fallo justo en caidas de 16% y 25%).
+   Noise filter: with only "q negative for 2 intervals", plateaus with
+   oscillations slipped in (C100: drops 9% and rises again). So it is also
+   required that (smoothed) lactate fall at least 15% from that maximum before
+   exceeding it again. 15% is about 3 times the typical analytical error of a
+   lactate measurement (~5%); it is not the previous 30%, which left out real
+   gentle shifts (the external validation failed precisely on drops of 16% and
+   25%).
 
-   Cultivos sin acumulacion: si el lactato nunca supera 3% del rango del
-   dataset en todo el cultivo, no hay pico que definir y cualquier "shift" es
-   ruido de medicion. Se reportan aparte y se excluyen (solo C33).
+   Cultures without accumulation: if lactate never exceeds 3% of the dataset
+   range in the whole culture, there is no peak to define and any "shift" is
+   measurement noise. They are reported separately and excluded (C33 and C34).
 
-B. QUE CULTIVOS SE EXCLUYEN (y por que cambia)
-   Antes se excluian los cultivos con dia del shift <= 4, con el argumento de
-   que "el desenlace ya esta en los datos". Revisando los 16 excluidos, 15
-   tienen su maximo de lactato justo en el dia 4: al cerrar el dia 4 todavia
-   NO se ha visto ninguna bajada (la primera muestra mas baja es la del dia
-   5). Predecirlos es anticipar un dia, que la Dra. Kontoravdi considera
-   util (1-2 dias). Ademas, 11 de esos 16 tienen cambio de temperatura
-   temprano: excluirlos sesgaba el conjunto contra una receta concreta.
-   Criterio nuevo: solo se excluye un cultivo si la bajada ya es visible
-   dentro de la ventana, es decir, si el dia del shift es <= 3.
+B. WHICH CULTURES ARE EXCLUDED (and why it changes)
+   Previously, cultures with shift day <= 4 were excluded, arguing that "the
+   outcome is already in the data". Reviewing the 16 excluded ones, 15 have
+   their lactate maximum exactly on day 4: at the close of day 4 NO drop has
+   been seen yet (the first lower sample is that of day 5). Predicting them is
+   anticipating by one day, which Dr. Kontoravdi considers useful (1-2 days).
+   Also, 11 of those 16 have an early temperature change: excluding them biased
+   the set against a specific recipe. New criterion: a culture is excluded only
+   if the drop is already visible inside the window, that is, if the shift day
+   is <= 3.
 
-C. EFECTO EN EL MODELADO
-   Repite la comparacion del script 09 (mediana, solo receta, variables de los
-   dias 1-4, ambas) con el conjunto nuevo y el mismo protocolo (RF 300
-   arboles, RepeatedKFold 5x5, imputacion dentro del fold), para ver si las
-   conclusiones cambian.
+C. EFFECT ON MODELLING
+   Repeats the comparison of script 09 (median, recipe only, variables of days
+   1-4, both) with the new set and the same protocol (RF 300 trees,
+   RepeatedKFold 5x5, imputation inside the fold), to see whether the
+   conclusions change.
 
-Ejecutar:  python analysis/11_definicion_final.py
+Run:  python analysis/11_definicion_final.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -62,8 +62,8 @@ from lactateshift import regularize, smooth  # noqa: E402
 from _comun import TABLAS, VENTANA, cargar  # noqa: E402
 
 warnings.filterwarnings("ignore")
-tasa = import_module("10_tasa_especifica")      # funcion tasas()
-receta_mod = import_module("09_receta_temperatura")  # funcion mae_cv()
+tasa = import_module("10_tasa_especifica")      # function tasas()
+receta_mod = import_module("09_receta_temperatura")  # function mae_cv()
 SEED = 0
 N_CONSEC = 2
 CAIDA_MIN = 0.15
@@ -71,13 +71,13 @@ LACTATO_MIN = 0.03
 
 
 def dia_shift_por_tasa(dias, lac, vcd, D=0.0):
-    """Ultimo dia de produccion neta por celula, ajustado al maximo crudo."""
+    """Last day of net per-cell production, adjusted to the raw maximum."""
     d_ini, q = tasa.tasas(dias, lac, vcd, D)
     _, L_crudo = regularize(dias, lac)
     L_suave = smooth(L_crudo, tasa.SUAVIZADO)
     for i in range(len(q) - N_CONSEC + 1):
         if not np.any(q[:i] > 0):
-            continue  # aun no hubo produccion neta
+            continue  # there has been no net production yet
         if np.all(q[i:i + N_CONSEC] < 0):
             pico, bajo = L_suave[i], L_suave[i]
             for k in range(i + 1, len(L_suave)):
@@ -85,7 +85,7 @@ def dia_shift_por_tasa(dias, lac, vcd, D=0.0):
                     break
                 bajo = min(bajo, L_suave[k])
             if pico <= 0 or (pico - bajo) / pico < CAIDA_MIN:
-                continue  # oscilacion, no consumo sostenido
+                continue  # oscillation, not sustained consumption
             lo, hi = max(0, i - 1), min(len(L_crudo), i + 2)
             j = lo + int(np.nanargmax(L_crudo[lo:hi]))
             return float(d_ini[0] + j)
@@ -115,29 +115,29 @@ def main() -> None:
     ev["excluir"] = (ev["evento"] & (ev["dia"] <= VENTANA - 1)) | ev["sin_acumulacion"]
     ev.to_csv(TABLAS / "etiquetas_evento_tasa.csv")
 
-    print("=== A. Definicion por tasa especifica (D = 0) ===")
-    print(f"con shift: {int(ev['evento'].sum())} de {len(ev)}; sin shift: {list(ev.index[~ev['evento']])}")
+    print("=== A. Definition by specific rate (D = 0) ===")
+    print(f"with shift: {int(ev['evento'].sum())} of {len(ev)}; without shift: {list(ev.index[~ev['evento']])}")
     comp = ev.join(viejo[["occurred", "day"]])
     ambos = comp["evento"] & comp["occurred"]
     dif = comp.loc[ambos, "dia"] - comp.loc[ambos, "day"]
-    print(f"vs regla por concentracion: mismo dia en {int((dif == 0).sum())} de {int(ambos.sum())}; "
-          f"distinto: {dif[dif != 0].to_dict()}")
+    print(f"vs concentration rule: same day in {int((dif == 0).sum())} of {int(ambos.sum())}; "
+          f"different: {dif[dif != 0].to_dict()}")
     for D in (0.02, 0.05):
         x = ev[f"dia_D{D:.2f}"] - ev["dia"]
         x = x.dropna()
-        print(f"sensibilidad D = {D:.2f}/dia: mismo dia en {int((x == 0).sum())} de {len(x)}, "
-              f"+-1 en {int((x.abs() <= 1).sum())}")
+        print(f"sensitivity D = {D:.2f}/day: same day in {int((x == 0).sum())} of {len(x)}, "
+              f"±1 in {int((x.abs() <= 1).sum())}")
 
     # ---------------------------------------------------------------- B
     print("\n=== B. Exclusion ===")
-    print(f"criterio viejo (dia <= {VENTANA}): {int((ev['evento'] & (ev['dia'] <= VENTANA)).sum())} excluidos")
-    print(f"cultivos sin acumulacion de lactato (maximo < {LACTATO_MIN}): {list(ev.index[ev['sin_acumulacion']])}")
-    print(f"criterio nuevo (dia <= {VENTANA - 1}, bajada ya visible, o sin acumulacion): "
-          f"{int(ev['excluir'].sum())} excluidos -> {list(ev.index[ev['excluir']])}")
+    print(f"old criterion (day <= {VENTANA}): {int((ev['evento'] & (ev['dia'] <= VENTANA)).sum())} excluded")
+    print(f"cultures without lactate accumulation (maximum < {LACTATO_MIN}): {list(ev.index[ev['sin_acumulacion']])}")
+    print(f"new criterion (day <= {VENTANA - 1}, drop already visible, or no accumulation): "
+          f"{int(ev['excluir'].sum())} excluded -> {list(ev.index[ev['excluir']])}")
     mod = ev[~ev["excluir"]]
-    print(f"conjunto de modelado: {len(mod)} cultivos, {int(mod['evento'].sum())} con evento, "
-          f"{int((~mod['evento']).sum())} censurados")
-    print("dias del evento:", mod.loc[mod["evento"], "dia"].value_counts().sort_index().to_dict())
+    print(f"modelling set: {len(mod)} cultures, {int(mod['evento'].sum())} with event, "
+          f"{int((~mod['evento']).sum())} censored")
+    print("event days:", mod.loc[mod["evento"], "dia"].value_counts().sort_index().to_dict())
 
     # ---------------------------------------------------------------- C
     f = pd.read_csv(TABLAS / "features_d1_4.csv", index_col="cult")
@@ -152,18 +152,18 @@ def main() -> None:
     rf = lambda: RandomForestRegressor(n_estimators=300, min_samples_leaf=3, random_state=SEED, n_jobs=-1)
     ridge = lambda: RidgeCV(alphas=np.logspace(-3, 3, 25))
 
-    print(f"\n=== C. MAE en dias, conjunto nuevo (n = {len(c)}) ===")
+    print(f"\n=== C. MAE in days, new set (n = {len(c)}) ===")
     res = [{"conjunto": "mediana", "ridge": receta_mod.mae_cv(DummyRegressor(strategy="median"), c[["escala"]], y),
             "random_forest": np.nan}]
     for nombre, cols in [("solo receta", receta), ("variables d1-4", nucleo),
-                         ("d1-4 + receta", nucleo + [c for c in receta if c not in nucleo])]:  # sin repetir 'escala'
+                         ("d1-4 + receta", nucleo + [c for c in receta if c not in nucleo])]:  # without repeating 'escala'
         res.append({"conjunto": nombre, "ridge": receta_mod.mae_cv(ridge(), c[cols], y),
                     "random_forest": receta_mod.mae_cv(rf(), c[cols], y)})
     res = pd.DataFrame(res).round(3)
     res.to_csv(TABLAS / "modelado_conjunto_nuevo.csv", index=False)
     print(res.to_string(index=False))
-    print("\nReferencia con el conjunto viejo (script 09, n = 85): mediana 0.835, "
-          "receta RF 0.687, d1-4 RF 0.571, d1-4 + receta RF 0.554")
+    print("\nReference with the old set (script 09, n = 85): median 0.835, "
+          "recipe RF 0.687, d1-4 RF 0.571, d1-4 + recipe RF 0.554")
 
 
 if __name__ == "__main__":

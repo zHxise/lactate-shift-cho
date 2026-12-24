@@ -1,13 +1,12 @@
-"""
-08 - Revisa si alguna etiqueta depende de un punto bajo aislado.
+"""08 - Check whether any label depends on an isolated low point.
 
-Un solo punto muy bajo cerca del final puede crear un shift falso (ver
-lactateshift/qc.py). Se buscan esos puntos con isolated_low_points y se
-repite la deteccion sin ellos (el hueco se interpola).
+A single very low point near the end can create a false shift (see
+lactateshift/qc.py). Those points are searched with isolated_low_points and
+detection is repeated without them (the gap is interpolated).
 
-Ejecutar:  python analysis/08_puntos_aislados.py
+Run:  python analysis/08_puntos_aislados.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import numpy as np
@@ -17,7 +16,7 @@ from lactateshift import detect_shift, isolated_low_points
 
 from _comun import TABLAS, cargar
 
-# mismos parametros que 02_definicion_evento.py
+# same parameters as 02_definicion_evento.py
 PARAMETROS = dict(smooth_window=3, n_consecutive=2, drop_threshold=0.30)
 
 
@@ -43,8 +42,8 @@ def main() -> None:
     t = pd.DataFrame(filas)
     t.to_csv(TABLAS / "puntos_aislados.csv", index=False)
     print(t.to_string(index=False))
-    print(f"\n{len(t)} de {raw['cult'].nunique()} cultivos tienen al menos un punto bajo aislado.")
-    print(f"Quitarlos cambia el resultado en {int(t['cambia'].sum())}.")
+    print(f"\n{len(t)} of {raw['cult'].nunique()} cultures have at least one isolated low point.")
+    print(f"Removing them changes the result in {int(t['cambia'].sum())}.")
 
 
 if __name__ == "__main__":

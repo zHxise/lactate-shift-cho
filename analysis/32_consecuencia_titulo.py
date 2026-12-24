@@ -1,43 +1,40 @@
-"""
-32 - La consecuencia que faltaba: el dia del shift contra el titulo final.
+"""32 - The missing consequence: the shift day against the final titre.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-La objecion de proceso que sobrevivio a siete rondas de revision: el desenlace
-que predice el modelo es el signo de una tasa en unidades normalizadas, sin
-consecuencia demostrada sobre nada que a una planta le importe. Un revisor con
-perfil de bioproceso industrial lo puso asi: el titulo del anticuerpo esta en el
-MISMO archivo, asi que la prueba es factible y nadie la hizo.
+The process objection that remained open: the outcome the model predicts is the
+sign of a rate in normalized units, without a demonstrated consequence on
+anything a plant cares about. Seen from the industrial bioprocess: the antibody
+titre is in the SAME file, so the test is feasible and nobody did it.
 
-Este script la hace. Tres preguntas, todas de asociacion y ninguna causal:
+This script does it. Three questions, all of association and none causal:
 
-1. El dia del shift, el titulo final: se asocian? Spearman global y DENTRO de
-   cada grupo de volumen, porque el grupo va unido al producto y al proyecto y
-   una correlacion global puede ser puro Simpson.
-2. El desenlace operativo del script 28 (al final del dia 4, seguira
-   produciendo lactato el dia 7?) separa cultivos con distinto titulo final?
-3. El puntaje del modelo en el dia 4 lleva informacion sobre el titulo final,
-   mas alla del dia del cultivo? Si la respuesta es si, la alarma del dia 4 deja
-   de ser una alarma sobre una tasa normalizada y pasa a ser una alarma sobre el
-   lote.
+1. Shift day and final titre: are they associated? Global Spearman and WITHIN
+   each volume group, because the group goes together with the product and the
+   project and a global correlation may be pure Simpson.
+2. Does the operational outcome of script 28 (at the end of day 4, will it still
+   produce lactate on day 7?) separate cultures with different final titre?
+3. Does the model score on day 4 carry information about the final titre, beyond
+   the culture day? If the answer is yes, the day-4 alarm stops being an alarm on
+   a normalized rate and becomes an alarm on the batch.
 
-Tambien se reporta la acumulacion de lactato (maximo del cultivo) contra el
-titulo, que es el eslabon que la literatura supone y que aqui se puede medir.
+Lactate accumulation (maximum of the culture) against titre is also reported,
+which is the link the literature assumes and which can be measured here.
 
-LIMITES QUE NO SE OCULTAN
-   El titulo esta normalizado min-max sobre todo el conjunto, igual que el resto,
-   asi que las comparaciones ENTRE productos no tienen sentido fisico. Por eso
-   todo se reporta ademas dentro de grupo. El grupo de volumen va unido al
-   producto, al proyecto y al cambio de temperatura: lo que se mide aqui es
-   asociacion dentro de una plataforma, no un efecto.
+LIMITS THAT ARE NOT HIDDEN
+   Titre is min-max normalized over the whole set, like the rest, so comparisons
+   BETWEEN products have no physical meaning. That is why everything is also
+   reported within group. The volume group goes together with product, project
+   and temperature change: what is measured here is association within a
+   platform, not an effect.
 
-SALIDA
+OUTPUT
    outputs/tablas/32_consecuencia_titulo.csv
    outputs/tablas/32_titulo_por_grupo.csv
 
-Ejecutar:  python analysis/32_consecuencia_titulo.py
+Run:  python analysis/32_consecuencia_titulo.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -63,7 +60,7 @@ N_BOOT = 2000
 
 
 def ic_spearman(x, y, n=N_BOOT):
-    """IC de Spearman remuestreando cultivos completos (aqui, una fila = un cultivo)."""
+    """Spearman CI resampling whole cultures (here, one row = one culture)."""
     rng = np.random.default_rng(SEED)
     m = np.isfinite(x) & np.isfinite(y)
     x, y = np.asarray(x)[m], np.asarray(y)[m]
@@ -79,7 +76,7 @@ def ic_spearman(x, y, n=N_BOOT):
 
 
 def ic_diferencia_medianas(a, b, n=N_BOOT):
-    """IC de la diferencia de medianas entre dos grupos de cultivos."""
+    """CI of the difference of medians between two groups of cultures."""
     rng = np.random.default_rng(SEED)
     a, b = np.asarray(a)[np.isfinite(a)], np.asarray(b)[np.isfinite(b)]
     vals = [np.median(rng.choice(a, len(a))) - np.median(rng.choice(b, len(b))) for _ in range(n)]
@@ -91,7 +88,7 @@ def main() -> None:
     raw_l, _ = c15.qc_gases(raw)
     et = pd.read_csv(TABLAS / "etiquetas_evento_tasa.csv", index_col="cult")
 
-    # por cultivo: titulo final, lactato maximo, grupo de volumen, VCD del dia 3
+    # per culture: final titre, maximum lactate, volume group, day-3 VCD
     por_cult = []
     for cult, g in raw_l.sort_values("day").groupby("cult"):
         if cult not in et.index or et.loc[cult, "excluir"]:
@@ -109,32 +106,18 @@ def main() -> None:
             "dia_shift": float(et.loc[cult, "dia"]) if bool(et.loc[cult, "evento"]) else np.nan,
         })
     cu = pd.DataFrame(por_cult).set_index("cult")
-    print(f"{len(cu)} cultivos; {cu['titulo_final'].notna().sum()} con titulo; "
-          f"{cu['dia_shift'].notna().sum()} con dia de shift\n")
+    print(f"{len(cu)} cultures; {cu['titulo_final'].notna().sum()} with titre; "
+          f"{cu['dia_shift'].notna().sum()} with shift day\n")
 
-    # puntaje del modelo en el dia 4 y desenlace del dia 7 (igual que el script 28)
-    pp = est.persona_periodo(raw_l, et, adelanto=1).sort_values(["cult", "dia"]).reset_index(drop=True)
-    dia = [f"d{k}" for k in range(3, 12)] + ["d12p"]
-    cols = dia + ["temperatura", "bajo_T_hoy", "baja_T_manana"] + list(est.MEDICIONES.values()) + ["dvcd"]
-    pp["p"] = c15.predicciones_fuera_de_fold(pp, cols)
+    # Day-4 score: that of script 28 is READ (P of still producing on day 7, with
+    # the day-4 measurements frozen, out of fold, 89 eligible). Before, it was rebuilt
+    # here and came out wrong: the loop changed the day indicators but read again the
+    # already computed day-4 probability, that is 1-(1-h4)^2, which is the risk of
+    # SHIFTING and over 101 cultures.
+    p28 = pd.read_csv(TABLAS / "28_puntaje_por_cultivo.csv", index_col="cult")
+    cu["puntaje_dia4"] = p28["p_sigue_produciendo_dia7"]
 
-    # congelar las mediciones del dia 4 y acumular el riesgo de los dias 5 y 6
-    base = pp[pp["dia"] == 4].set_index("cult")
-    puntaje = {}
-    for cult, fila in base.iterrows():
-        f5, f6 = fila.copy(), fila.copy()
-        for k, v in (("d5", 1), ("d6", 0)):
-            pass
-        riesgos = []
-        for d in (5, 6):
-            f = fila.copy()
-            for c in dia:
-                f[c] = 1.0 if c == f"d{d}" else 0.0
-            riesgos.append(f["p"])  # el riesgo fuera de fold del dia 4 como proxy congelado
-        puntaje[cult] = 1.0 - np.prod([1 - r for r in riesgos])
-    cu["riesgo_dia4"] = pd.Series(puntaje)
-
-    # desenlace: al final del dia 4 no habia girado y el dia 7 seguia produciendo
+    # outcome: at the end of day 4 it had not shifted and on day 7 it was still producing
     sin_girar_d4 = cu.index[(cu["dia_shift"].isna()) | (cu["dia_shift"] > 4)]
     cu["aun_produce_d7"] = np.nan
     for cult in sin_girar_d4:
@@ -157,18 +140,19 @@ def main() -> None:
     anota("dia_shift vs titulo_final", cu["dia_shift"], cu["titulo_final"], "todos los cultivos")
     anota("lactato_max vs titulo_final", cu["lactato_max"], cu["titulo_final"], "todos los cultivos")
     anota("dia_shift vs lactato_max", cu["dia_shift"], cu["lactato_max"], "todos los cultivos")
-    anota("riesgo_dia4 vs titulo_final", cu["riesgo_dia4"], cu["titulo_final"], "todos los cultivos")
+    anota("puntaje_dia4 vs titulo_final", cu["puntaje_dia4"], cu["titulo_final"],
+          "89 cultivos elegibles del script 28")
     anota("vcd_dia3 vs titulo_final", cu["vcd_dia3"], cu["titulo_final"], "control positivo conocido")
     anota("dias_cultivo vs titulo_final", cu["dias_cultivo"], cu["titulo_final"], "control: duracion")
 
-    # dentro de cada grupo de volumen
+    # within each volume group
     porg = []
     for gval, g in cu.groupby("grupo"):
         if len(g) < 8:
             continue
         for nombre, xa, ya in (("dia_shift vs titulo_final", "dia_shift", "titulo_final"),
                                ("lactato_max vs titulo_final", "lactato_max", "titulo_final"),
-                               ("riesgo_dia4 vs titulo_final", "riesgo_dia4", "titulo_final")):
+                               ("puntaje_dia4 vs titulo_final", "puntaje_dia4", "titulo_final")):
             x, y = g[xa].to_numpy(), g[ya].to_numpy()
             m = np.isfinite(x) & np.isfinite(y)
             if m.sum() < 8:
@@ -180,7 +164,7 @@ def main() -> None:
                          "ic_excluye_0": bool(lo > 0 or hi < 0)})
     porg = pd.DataFrame(porg)
 
-    # el desenlace operativo separa titulos?
+    # does the operational outcome separate titres?
     sub = cu.dropna(subset=["aun_produce_d7", "titulo_final"])
     a = sub.loc[sub["aun_produce_d7"] == 1, "titulo_final"].to_numpy()
     b = sub.loc[sub["aun_produce_d7"] == 0, "titulo_final"].to_numpy()
@@ -194,10 +178,9 @@ def main() -> None:
                       "p": float(u.pvalue), "ic_bajo": lo, "ic_alto": hi,
                       "ic_excluye_0": bool(lo > 0 or hi < 0)})
 
-    # correlacion parcial: el dia del shift contra el titulo, descontando la
-    # duracion del cultivo y el grupo de volumen. La duracion es el confusor
-    # obvio (un cultivo mas largo acumula mas titulo Y gira mas tarde) y el
-    # grupo va unido al producto.
+    # partial correlation: shift day against titre, discounting culture duration and
+    # volume group. Duration is the obvious confounder (a longer culture accumulates
+    # more titre AND shifts later) and the group goes together with the product.
     sub2 = cu.dropna(subset=["dia_shift", "titulo_final", "dias_cultivo"]).copy()
     G = pd.get_dummies(sub2["grupo"].astype(str), drop_first=True).astype(float)
     Z = np.column_stack([np.ones(len(sub2)), sub2["dias_cultivo"].to_numpy(), G.to_numpy()])
@@ -217,8 +200,8 @@ def main() -> None:
                   "ic_excluye_0": bool(lo > 0 or hi < 0)})
 
     rz = residual(sub2["dias_cultivo"].to_numpy() * 0 + sub2["dias_cultivo"].to_numpy())
-    # el mismo descuento para el puntaje del dia 4
-    sub3 = cu.dropna(subset=["riesgo_dia4", "titulo_final", "dias_cultivo"]).copy()
+    # the same discount for the day-4 score
+    sub3 = cu.dropna(subset=["puntaje_dia4", "titulo_final", "dias_cultivo"]).copy()
     G3 = pd.get_dummies(sub3["grupo"].astype(str), drop_first=True).astype(float)
     Z3 = np.column_stack([np.ones(len(sub3)), sub3["dias_cultivo"].to_numpy(), G3.to_numpy()])
 
@@ -226,25 +209,25 @@ def main() -> None:
         beta, *_ = np.linalg.lstsq(Z3, v, rcond=None)
         return v - Z3 @ beta
 
-    r3 = spearmanr(residual3(sub3["riesgo_dia4"].to_numpy()),
+    r3 = spearmanr(residual3(sub3["puntaje_dia4"].to_numpy()),
                    residual3(sub3["titulo_final"].to_numpy()))
-    lo3, hi3, n3 = ic_spearman(residual3(sub3["riesgo_dia4"].to_numpy()),
+    lo3, hi3, n3 = ic_spearman(residual3(sub3["puntaje_dia4"].to_numpy()),
                                residual3(sub3["titulo_final"].to_numpy()))
-    filas.append({"analisis": "riesgo_dia4 vs titulo_final, parcial",
+    filas.append({"analisis": "puntaje_dia4 vs titulo_final, parcial",
                   "detalle": "descontando duracion del cultivo y grupo de volumen",
                   "n": n3, "spearman": r3.statistic, "p": r3.pvalue,
                   "ic_bajo": lo3, "ic_alto": hi3,
                   "ic_excluye_0": bool(lo3 > 0 or hi3 < 0)})
 
     res = pd.DataFrame(filas)
-    print("=== Asociaciones con el titulo final (Spearman; la fila del desenlace es diferencia de medianas) ===")
+    print("=== Associations with the final titre (Spearman; the outcome row is a difference of medians) ===")
     print(res.round(4).to_string(index=False))
-    print("\n=== Dentro de cada grupo de volumen ===")
-    print(porg.round(4).to_string(index=False) if len(porg) else "(ningun grupo con n suficiente)")
+    print("\n=== Within each volume group ===")
+    print(porg.round(4).to_string(index=False) if len(porg) else "(no group with enough n)")
 
     res.round(5).to_csv(TABLAS / "32_consecuencia_titulo.csv", index=False)
     porg.round(5).to_csv(TABLAS / "32_titulo_por_grupo.csv", index=False)
-    print(f"\nEscrito en {TABLAS}/32_consecuencia_titulo.csv y 32_titulo_por_grupo.csv")
+    print(f"\nWritten to {TABLAS}/32_consecuencia_titulo.csv and 32_titulo_por_grupo.csv")
 
 
 if __name__ == "__main__":

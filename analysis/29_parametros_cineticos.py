@@ -1,38 +1,37 @@
-"""
-29 - Los parametros de la cinetica, su identificabilidad y la cota en g/L.
+"""29 - The parameters of the kinetics, their identifiability and the bound in g/L.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-Tres objeciones de revision sobre la parte mecanistica:
+Three possible objections about the mechanistic part:
 
-1. "El manuscrito llama interpretable a su cinetica y no reporta un solo
-   parametro: ni alfa, ni beta, ni k, ni ap, ni ac."
-   -> Tabla de parametros con IC por bootstrap de cultivos, y la distribucion
-      de la alfa propia de cada cultivo.
+1. "The manuscript calls its kinetics interpretable and does not report a single
+   parameter: neither alfa, nor beta, nor k, nor ap, nor ac."
+   -> Parameter table with CI by bootstrap of cultures, and the distribution of
+      each culture's own alfa.
 
-2. "alfa, beta y k son colineales durante el crecimiento: no se sabe si estan
-   identificados."
-   -> Diagnostico de identificabilidad sobre la matriz de diseno de la ec. (3):
-      correlaciones entre columnas, numero de condicion y factor de inflacion
-      de varianza. Se reporta aunque salga mal, que es lo que importa.
+2. "alfa, beta and k are collinear during growth: it is not known whether they
+   are identified."
+   -> Identifiability diagnosis on the design matrix of eq. (3): correlations
+      between columns, condition number and variance inflation factor. It is
+      reported even if it comes out badly, which is what matters.
 
-3. "Una diferencia de RMSE de 0.0086 en unidades min-max no se puede juzgar:
-   podria estar por debajo de la repetibilidad del ensayo de lactato."
-   -> La fuente no publica los minimos y maximos, asi que la conversion exacta
-      no existe. Lo que si se puede hacer es dar la cota como funcion del rango:
-      g/L = RMSE_minmax x rango, y tabularla para rangos plausibles. Asi el
-      lector decide con su propio rango en vez de quedarse sin nada.
+3. "An RMSE difference of 0.0086 in min-max units cannot be judged: it could be
+   below the repeatability of the lactate assay."
+   -> The source does not publish the minima and maxima, so the exact conversion
+      does not exist. What can be done is to give the bound as a function of the
+      range: g/L = RMSE_minmax x range, and tabulate it for plausible ranges.
+      Thus the reader decides with their own range instead of getting nothing.
 
-POST HOC, pedido en revision.
+POST HOC, requested in review.
 
-SALIDA
+OUTPUT
    outputs/tablas/29_parametros_cineticos.csv
    outputs/tablas/29_identificabilidad.csv
    outputs/tablas/29_cota_unidades.csv
 
-Ejecutar:  python analysis/29_parametros_cineticos.py
+Run:  python analysis/29_parametros_cineticos.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -69,7 +68,7 @@ def main() -> None:
     mu = (todo["ph_prev"].mean(), todo["pco2_prev"].mean())
     sd = (todo["ph_prev"].std(), todo["pco2_prev"].std())
 
-    # ---- parametros comunes, ajustados con todos los cultivos ---------------
+    # ---- common parameters, fitted with all cultures -------------------------
     p = m2.ajustar2(S, cultivos, et, mu, sd, True)
     alfas = []
     for c in cultivos:
@@ -91,15 +90,15 @@ def main() -> None:
         "ic_bajo": np.percentile(boot[:, :5], 2.5, axis=0),
         "ic_alto": np.percentile(boot[:, :5], 97.5, axis=0),
     })
-    # beta y k estan restringidos a ser >= 0 (ajustar_ef usa el limite [0, 0, -inf, -inf]).
-    # Un parametro pegado a su limite no tiene un IC bilateral interpretable: decirlo.
+    # beta and k are constrained to be >= 0 (ajustar_ef uses the bound [0, 0, -inf, -inf]).
+    # A parameter stuck at its bound does not have an interpretable two-sided CI: say so.
     EN_EL_LIMITE = 1e-6
     tab["en_el_limite"] = (tab.valor.abs() < EN_EL_LIMITE) & tab.parametro.str.startswith(("beta", "k"))
     tab["ic_excluye_0"] = np.where(tab.en_el_limite, "pegado al limite inferior (0)",
                                    np.where((tab.ic_bajo > EN_EL_LIMITE) | (tab.ic_alto < -EN_EL_LIMITE),
                                             "si", "no"))
 
-    # alfa propia de cada cultivo: se estima con sus dias 1-4 y se encoge
+    # each culture's own alfa: estimated with its days 1-4 and shrunk
     lam = m2.lambda_pooling2(S, cultivos, et, p, mu, sd, True)
     alfa_c = []
     for c in cultivos:
@@ -114,20 +113,20 @@ def main() -> None:
         {"parametro": "lambda de encogimiento hacia la media", "valor": float(lam),
          "ic_bajo": np.nan, "ic_alto": np.nan, "ic_excluye_0": "-"}])], ignore_index=True)
 
-    print("=== Parametros de la ecuacion (3), unidades min-max ===")
+    print("=== Parameters of equation (3), min-max units ===")
     print(tab.round(4).to_string(index=False))
     if bool(tab.loc[tab.parametro.str.startswith("beta"), "en_el_limite"].iloc[0]):
         frac0 = float((boot[:, 1] < EN_EL_LIMITE).mean())
-        print(f"\nbeta queda pegado a 0 en el ajuste y en el {frac0:.0%} de las {len(boot)} replicas")
-        print(f"de bootstrap; su limite superior, {np.percentile(boot[:, 1], 97.5):.4f}, es el "
-              f"{np.percentile(boot[:, 1], 97.5) / tab.valor.iloc[0]:.0%} de alfa.")
-        print("Con estos datos la produccion de lactato antes del shift es casi enteramente")
-        print("proporcional al crecimiento, con poco o ningun termino independiente del")
-        print("crecimiento. Es el mismo supuesto que hace la cinetica de Kotidis et al.")
-        print("(2019); aqui sale de los datos, no de una decision previa.")
-        print(f"Fraccion de replicas con beta pegado al limite: {frac0:.3f}")
+        print(f"\nbeta stays stuck at 0 in the fit and in {frac0:.0%} of the {len(boot)} bootstrap")
+        print(f"replicates; its upper limit, {np.percentile(boot[:, 1], 97.5):.4f}, is "
+              f"{np.percentile(boot[:, 1], 97.5) / tab.valor.iloc[0]:.0%} of alfa.")
+        print("With these data lactate production before the shift is almost entirely")
+        print("proportional to growth, with little or no term independent of")
+        print("growth. It is the same assumption made by the kinetics of Kotidis et al.")
+        print("(2019); here it comes out of the data, not from a prior decision.")
+        print(f"Fraction of replicates with beta stuck at the bound: {frac0:.3f}")
 
-    # ---- identificabilidad --------------------------------------------------
+    # ---- identifiability -----------------------------------------------------
     A_all = np.vstack([m2.matriz2(S[c], m2.f_obs(S[c], et.loc[c]), mu, sd, True)[0] for c in cultivos])
     A_all = A_all[~np.isnan(A_all).any(axis=1)]
     cols = ["alfa", "beta", "k", "ap", "ac"]
@@ -145,17 +144,17 @@ def main() -> None:
     ident = corr.copy()
     ident["vif"] = pd.Series(vif)
     ident.loc["numero_de_condicion", "vif"] = cond
-    print(f"\n=== Identificabilidad de la ec. (3): correlaciones entre columnas, VIF y condicion ===")
+    print(f"\n=== Identifiability of eq. (3): correlations between columns, VIF and condition ===")
     print(ident.round(3).to_string())
-    print(f"Numero de condicion de la matriz de diseno: {cond:.1f} "
-          f"(cociente entre el mayor y el menor valor singular de A, no de su matriz de "
-          f"correlacion; con la matriz de correlacion y autovalores el cociente seria "
+    print(f"Condition number of the design matrix: {cond:.1f} "
+          f"(ratio between the largest and smallest singular value of A, not of its "
+          f"correlation matrix; with the correlation matrix and eigenvalues the ratio would be "
           f"{np.linalg.eigvalsh(corr.values).max() / np.linalg.eigvalsh(corr.values).min():.1f})")
     ident.loc["numero_de_condicion_corr", "vif"] = float(
         np.linalg.eigvalsh(corr.values).max() / np.linalg.eigvalsh(corr.values).min())
     ident.loc["fraccion_boot_beta_en_el_limite", "vif"] = float((boot[:, 1] < 1e-6).mean())
 
-    # ---- cota en g/L --------------------------------------------------------
+    # ---- bound in g/L --------------------------------------------------------
     dif = {"interruptor contra modelo 1 (perfil)": 0.0068,
            "modelo 2 contra la referencia (pronostico a 2 dias)": 0.0086,
            "RMSE del modelo 2 (pronostico a 2 dias)": 0.0362}
@@ -167,16 +166,16 @@ def main() -> None:
             fila[f"g/L si el rango es {r} g/L"] = round(v * r, 4)
         filas.append(fila)
     cota = pd.DataFrame(filas)
-    print("\n=== Cota en g/L: valor min-max x rango del lactato en el conjunto ===")
+    print("\n=== Bound in g/L: min-max value x lactate range in the dataset ===")
     print(cota.to_string(index=False))
-    print("La fuente no publica los minimos y maximos, asi que el rango es del lector.")
-    print("Repetibilidad tipica de un ensayo enzimatico de lactato: 2 a 5% del valor medido.")
+    print("The source does not publish the minima and maxima, so the range is the reader's.")
+    print("Typical repeatability of an enzymatic lactate assay: 2 to 5% of the measured value.")
 
     tab.round(5).to_csv(TABLAS / "29_parametros_cineticos.csv", index=False)
     ident.round(5).to_csv(TABLAS / "29_identificabilidad.csv")
     cota.to_csv(TABLAS / "29_cota_unidades.csv", index=False)
-    print(f"\nTablas en {TABLAS}")
-    print("Analisis POST HOC pedido en revision.")
+    print(f"\nTables in {TABLAS}")
+    print("POST HOC analysis requested in review.")
 
 
 if __name__ == "__main__":

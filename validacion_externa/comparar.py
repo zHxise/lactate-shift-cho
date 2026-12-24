@@ -1,20 +1,20 @@
-"""Validacion externa del detector contra articulos publicados.
+"""External validation of the detector against published articles.
 
-Sigue validacion_externa/PROTOCOLO.md. Dos pasos, separados a proposito para
-que git registre que las detecciones se hicieron antes de mirar las
-respuestas de los autores:
+It follows validacion_externa/PROTOCOLO.md. Two steps, separated on purpose so
+that git records that the detections were made before looking at the authors'
+answers:
 
     python validacion_externa/comparar.py detectar   # curvas.csv -> detecciones.csv
     python validacion_externa/comparar.py comparar   # + respuestas.csv -> resultado.csv
 
-Formato de curvas.csv (una fila por muestra):
+Format of curvas.csv (one row per sample):
     articulo, curva, dia, lactato, empieza_en_cero (si/no)
-Formato de respuestas.csv (una fila por curva):
+Format of respuestas.csv (one row per curve):
     articulo, curva, dia_autor_min, dia_autor_max, sin_shift (si/no),
     definicion (pico/inicio_consumo/otra), cita, ubicacion
-    (si los autores dan un solo dia, dia_autor_min = dia_autor_max)
+    (if the authors give a single day, dia_autor_min = dia_autor_max)
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 from __future__ import annotations
@@ -32,32 +32,32 @@ sys.path.insert(0, str(RAIZ / "src"))
 
 from lactateshift import detect_shift  # noqa: E402
 
-# --- Detector congelado (PROTOCOLO.md) ---------------------------------------
-# Huella original: 19e46eaec3035c219dd934018b9bc60d5e60ca1bd2bd73e2d93145cbfd089e13
-# Actualizada el 2026-10-04: solo cambiaron docstrings y comentarios de
-# detect.py; el codigo es el mismo (ver RESULTADO.md, nota posterior).
+# --- Frozen detector (PROTOCOLO.md) -------------------------------------------
+# Original hash: 19e46eaec3035c219dd934018b9bc60d5e60ca1bd2bd73e2d93145cbfd089e13
+# Updated on 2026-10-04: only docstrings and comments of detect.py changed; the
+# code is the same (see RESULTADO.md, later note).
 HUELLA = "1ccbd6b37e7a849c27780f4ec7ef0e2e27cb956e188104758e162786e8482990"
 PARAMETROS = dict(smooth_window=3, n_consecutive=2, drop_threshold=0.30,
                   refine_peak=True, min_peak=None)
-TOLERANCIA = 1          # dias
-EXITO = 0.80            # proporcion minima de aciertos
+TOLERANCIA = 1          # days
+EXITO = 0.80            # minimum proportion of hits
 
 
 def verificar_congelado() -> None:
     real = hashlib.sha256((RAIZ / "src" / "lactateshift" / "detect.py").read_bytes()).hexdigest()
     if real != HUELLA:
-        sys.exit("El detector cambio desde que se congelo el protocolo "
-                 f"(huella {real[:12]}... en vez de {HUELLA[:12]}...). "
-                 "La validacion externa no puede correr con un detector distinto.")
+        sys.exit("The detector changed since the protocol was frozen "
+                 f"(hash {real[:12]}... instead of {HUELLA[:12]}...). "
+                 "External validation cannot run with a different detector.")
 
 
 def preparar_dias(g: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, int]:
-    """Aplica las reglas de PROTOCOLO.md sobre el eje de tiempo.
-    Devuelve dias enteros desde 1, valores y el desplazamiento aplicado."""
+    """Applies the PROTOCOLO.md rules to the time axis.
+    Returns integer days from 1, values and the offset applied."""
     desplazamiento = 1 if str(g["empieza_en_cero"].iloc[0]).strip().lower() == "si" else 0
     d = g["dia"].astype(float).round().astype(int) + desplazamiento
     t = pd.DataFrame({"dia": d, "lactato": g["lactato"].astype(float)})
-    t = t.groupby("dia", as_index=False)["lactato"].mean()   # dias repetidos -> promedio
+    t = t.groupby("dia", as_index=False)["lactato"].mean()   # repeated days -> mean
     return t["dia"].to_numpy(), t["lactato"].to_numpy(), desplazamiento
 
 
@@ -75,7 +75,7 @@ def detectar() -> None:
     out = pd.DataFrame(filas)
     out.to_csv(AQUI / "detecciones.csv", index=False)
     print(out.to_string(index=False))
-    print(f"\n{len(out)} curvas. Detecciones guardadas; haz commit ANTES de llenar respuestas.csv.")
+    print(f"\n{len(out)} curves. Detections saved; commit BEFORE filling in respuestas.csv.")
 
 
 def clopper_pearson(k: int, n: int, a: float = 0.05) -> tuple[float, float]:
@@ -92,7 +92,7 @@ def comparar() -> None:
     m = det.merge(resp, on=["articulo", "curva"], how="outer", indicator=True)
     huerfanas = m[m["_merge"] != "both"]
     if len(huerfanas):
-        sys.exit("Curvas sin respuesta o respuestas sin curva:\n"
+        sys.exit("Curves without answer or answers without curve:\n"
                  + huerfanas[["articulo", "curva", "_merge"]].to_string(index=False))
 
     def evaluar(f):
@@ -120,17 +120,17 @@ def comparar() -> None:
     n, k = len(m), int(m["acierto"].sum())
     lo, hi = clopper_pearson(k, n)
     exactos = int((m["diferencia"] == 0).sum())
-    print(f"\nAciertos (±{TOLERANCIA} dia): {k}/{n} = {k / n:.0%}  IC95% [{lo:.0%}, {hi:.0%}]")
-    print(f"Coincidencia exacta: {exactos}/{n}")
+    print(f"\nHits (±{TOLERANCIA} day): {k}/{n} = {k / n:.0%}  95% CI [{lo:.0%}, {hi:.0%}]")
+    print(f"Exact match: {exactos}/{n}")
     if m["error_con_signo"].notna().any():
-        print(f"Sesgo medio (detectado - declarado): {np.nanmean(m['error_con_signo']):+.2f} dias")
-    print("\nPor definicion de los autores:")
+        print(f"Mean bias (detected - reported): {np.nanmean(m['error_con_signo']):+.2f} days")
+    print("\nBy the authors' definition:")
     print(m.groupby("definicion")["acierto"].agg(["sum", "count"]).to_string())
-    veredicto = "CUMPLE" if k / n >= EXITO else "NO CUMPLE"
-    print(f"\nCriterio del protocolo (≥{EXITO:.0%} de aciertos): {veredicto}")
+    veredicto = "MET" if k / n >= EXITO else "NOT MET"
+    print(f"\nProtocol criterion (≥{EXITO:.0%} hits): {veredicto}")
     if lo < EXITO <= k / n:
-        print("Ojo: la proporcion cumple, pero el intervalo de confianza incluye valores "
-              "por debajo del criterio. Con estas pocas curvas no se puede afirmar con seguridad.")
+        print("Note: the proportion meets it, but the confidence interval includes values "
+              "below the criterion. With this few curves it cannot be asserted with confidence.")
 
 
 if __name__ == "__main__":

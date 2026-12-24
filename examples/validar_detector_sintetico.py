@@ -1,11 +1,11 @@
-"""Valida el detector contra cultivos sinteticos con dia del shift conocido.
+"""Validate the detector against synthetic cultures with a known shift day.
 
-No necesita el dataset. Reproduce las cifras del README sobre refine_peak.
-Los cultivos sinteticos no tienen la forma de un cultivo real.
+It does not need the dataset. It reproduces the README figures on refine_peak.
+Synthetic cultures do not have the shape of a real culture.
 
-Ejecutar:  python examples/validar_detector_sintetico.py
+Run:  python examples/validar_detector_sintetico.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import pandas as pd
@@ -30,10 +30,10 @@ for seed in range(10):
                       "sesgo_medio": err.mean(), "falsos_positivos": falsos})
 
 d = pd.DataFrame(filas)
-print("Semilla 1 (la que cita el README):")
+print("Seed 1 (the one cited in the README):")
 print(d[d.seed == 1].round(2).to_string(index=False))
 
-print("\nPromedio sobre 10 semillas (400 cultivos sinteticos):")
+print("\nAverage over 10 seeds (400 synthetic cultures):")
 agg = d.groupby("refine_peak").agg(
     sesgo_medio=("sesgo_medio", "mean"),
     exactos=("exactos", "sum"), detectados=("detectados", "sum"),

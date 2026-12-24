@@ -1,14 +1,12 @@
-"""
-02b - Revision visual de la definicion del evento.
+"""02b - Visual check of the event definition.
 
-Grafica muestras de cultivos con shift temprano, tardio, censurados y
-excluidos. Con estas figuras se descarto la primera version de la regla
-(maximo global), porque varios cultivos "sin shift" si lo hacian y luego
-rebotaban.
+Plots samples of cultures with early, late, censored and excluded shifts.
+These figures led to discarding the first version of the rule (global
+maximum), because several "no shift" cultures did shift and then rebounded.
 
-Ejecutar:  python analysis/02b_figura_evento.py
+Run:  python analysis/02b_figura_evento.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import matplotlib
@@ -37,12 +35,12 @@ def panel(raw, et, cults, titulo, archivo):
         if r["occurred"]:
             ax.axvline(r["day"], color="tab:red", ls="--", lw=1.3)
         ax.axvspan(1, VENTANA, color="tab:green", alpha=0.12)
-        ax.set_title(f"{c}  " + (f"shift d{int(r['day'])}" if r["occurred"] else "censurado"),
+        ax.set_title(f"{c}  " + (f"shift d{int(r['day'])}" if r["occurred"] else "censored"),
                      fontsize=9)
         ax.tick_params(labelsize=7)
     for ax in axes.ravel()[len(cults):]:
         ax.axis("off")
-    fig.suptitle(f"{titulo}   (banda verde = ventana de observacion, dias 1-{VENTANA})",
+    fig.suptitle(f"{titulo}   (green band = observation window, days 1-{VENTANA})",
                  fontsize=11)
     fig.tight_layout()
     fig.savefig(FIGURAS / archivo, dpi=130)
@@ -65,7 +63,7 @@ def main() -> None:
         idx = np.asarray(idx)
         sel = rng.choice(idx, min(12, len(idx)), replace=False) if len(idx) else idx
         panel(raw, et, sel, titulo, archivo)
-    print(f"Figuras en {FIGURAS}")
+    print(f"Figures in {FIGURAS}")
 
 
 if __name__ == "__main__":

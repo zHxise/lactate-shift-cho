@@ -1,6 +1,6 @@
 contraste,dif_auc,ic_bajo,ic_alto
-R3 operador (dia+lactato) − R1 M3,-0.102,-0.136,-0.07
-R5 caja negra (M3 + dia) − R1 M3,0.009,-0.008,0.025
-R1 M3 − R0 solo dia,0.128,0.099,0.159
-R4 M3 + lactato − R1 M3,-0.001,-0.007,0.003
-R2 operador (regla sin parametros) − R1 M3,-0.233,-0.293,-0.174
+R3 operador (dia+lactato) − R1 M3,-0.099,-0.132,-0.069
+R5 caja negra (M3 + dia) − R1 M3,0.006,-0.009,0.02
+R1 M3 − R0 solo dia,0.112,0.084,0.14
+R4 M3 + lactato − R1 M3,-0.001,-0.006,0.005
+R2 operador (regla sin parametros) − R1 M3,-0.24,-0.3,-0.181

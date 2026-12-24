@@ -1,45 +1,44 @@
-"""
-30 - Rivales de la pregunta operativa, e intervalos en cada punto de operacion.
+"""30 - Rivals of the operational question, and intervals at each operating point.
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-El script 28 mostro que al final del dia 4 el riesgo ordena los cultivos que
-seguiran produciendo lactato el dia 7 (AUC 0.828) y que el calendario no los
-ordena en absoluto. La revision contesto, con razon, que el calendario no es el
-rival que importa: el operador ya tiene gratis la trayectoria de lactato hasta
-el dia 4 y la mira. Comparar contra el azar es comparar contra nada.
+Script 28 showed that at the end of day 4 the risk ranks the cultures that will
+still produce lactate on day 7 (AUC 0.828) and that the calendar does not rank
+them at all. The review answered, rightly, that the calendar is not the rival
+that matters: the operator already has the lactate trajectory up to day 4 for
+free and looks at it. Comparing against chance is comparing against nothing.
 
-Este script anade los rivales que el operador si tiene, todos decididos al
-final del dia 4 y evaluados sobre los mismos 89 cultivos elegibles:
+This script adds the rivals the operator does have, all decided at the end of day
+4 and evaluated on the same 89 eligible cultures:
 
-  R1  Lactato de hoy          : el nivel del dia 4. "El que va alto seguira alto."
-  R2  Pendiente del lactato   : L(4) - L(3). "El que todavia sube seguira."
-  R3  Trayectoria completa    : logistica sobre L(2..4) y sus dos diferencias,
-                                con la misma validacion agrupada por cultivo.
-  R4  VCD del dia 4           : una sola variable, la mas fuerte del modelo.
-  R5  VCD + lactato del dia 4 : dos variables.
+  R1  Today's lactate          : the day-4 level. "The one that is high stays high."
+  R2  Lactate slope            : L(4) - L(3). "The one still rising will continue."
+  R3  Full trajectory          : logistic on L(2..4) and its two differences,
+                                 with the same validation grouped by culture.
+  R4  Day-4 VCD                : a single variable, the strongest of the model.
+  R5  Day-4 VCD + lactate      : two variables.
 
-Todos los rivales que ajustan parametros usan StratifiedGroupKFold por cultivo,
-5 x 5, igual que el modelo. Los que no ajustan nada (R1, R2) se usan tal cual.
+All rivals that fit parameters use StratifiedGroupKFold by culture, 5 x 5, like
+the model. Those that fit nothing (R1, R2) are used as they are.
 
-Ademas:
+In addition:
 
-  - Intervalo de Wilson en el VPP, la sensibilidad y la especificidad de cada
-    punto de operacion, que el script 28 no daba. Sin intervalo, un VPP de 0.67
-    sobre 27 lotes no dice nada.
-  - Prueba exacta de Fisher del VPP contra la prevalencia.
-  - El punto de operacion que maximiza el VPP, en vez de fijar el 30% a mano.
-  - Diferencias de AUC contra cada rival con IC por bootstrap de cultivos.
+  - Wilson interval for the PPV, sensitivity and specificity of each operating
+    point, which script 28 did not give. Without an interval, a PPV of 0.67 over
+    27 batches says nothing.
+  - Fisher exact test of the PPV against the prevalence.
+  - The operating point that maximizes PPV, instead of fixing 30% by hand.
+  - AUC differences against each rival with CI by bootstrap of cultures.
 
-POST HOC, pedido en revision (ronda 6).
+POST HOC, added when reviewing the work.
 
-SALIDAS
+OUTPUTS
    outputs/tablas/30_rivales_operativos.csv
    outputs/tablas/30_puntos_de_operacion.csv
 
-Ejecutar:  python analysis/30_rivales_operativos.py
+Run:  python analysis/30_rivales_operativos.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -70,7 +69,7 @@ FRACCIONES = np.round(np.arange(0.05, 1.0, 0.05), 2)
 
 
 def wilson(exitos: int, n: int, z: float = 1.959964) -> tuple:
-    """IC de Wilson para una proporcion. Con n chico es mucho mejor que el normal."""
+    """Wilson CI for a proportion. With small n it is much better than the normal one."""
     if n == 0:
         return (np.nan, np.nan)
     p = exitos / n
@@ -81,7 +80,7 @@ def wilson(exitos: int, n: int, z: float = 1.959964) -> tuple:
 
 
 def puntaje_modelo(pp: pd.DataFrame, cols: list) -> dict:
-    """P(no gira antes del dia objetivo) con el modelo completo y mediciones congeladas."""
+    """P(no shift before the target day) with the full model and frozen measurements."""
     acum, veces = {}, {}
     for rep in range(5):
         cv = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED + rep)
@@ -107,7 +106,7 @@ def puntaje_modelo(pp: pd.DataFrame, cols: list) -> dict:
 
 
 def oof_logistica(X: pd.DataFrame, y: np.ndarray, grupos: np.ndarray) -> np.ndarray:
-    """Prediccion fuera de fold de una logistica, agrupada por cultivo, 5 x 5."""
+    """Out-of-fold prediction of a logistic, grouped by culture, 5 x 5."""
     from sklearn.impute import SimpleImputer
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import RobustScaler
@@ -137,15 +136,15 @@ def main() -> None:
     p_mod = puntaje_modelo(pp, cols)
     cultivos = sorted(p_mod)
 
-    # desenlace: sigue produciendo el dia 7
+    # outcome: still producing on day 7
     y = np.array([int((not et.loc[c, "evento"]) or et.loc[c, "dia"] >= DIA_OBJETIVO)
                   for c in cultivos])
     n, k = len(y), int(y.sum())
     prev = k / n
-    print(f"{n} cultivos elegibles al final del dia {DIA_DECISION}; "
-          f"{k} ({prev:.0%}) seguian produciendo el dia {DIA_OBJETIVO}.\n")
+    print(f"{n} eligible cultures at the end of day {DIA_DECISION}; "
+          f"{k} ({prev:.0%}) were still producing on day {DIA_OBJETIVO}.\n")
 
-    # --- lactato y VCD crudos del dia 4, que es lo que el operador tiene ----
+    # --- raw day-4 lactate and VCD, which is what the operator has -------------
     lac = raw_l.pivot_table(index="cult", columns="day", values="[Lactate]", aggfunc="mean")
     vcd = raw_l.pivot_table(index="cult", columns="day", values="VCD", aggfunc="mean")
     L = lac.reindex(cultivos)
@@ -155,18 +154,18 @@ def main() -> None:
         "L2": L[2].values, "L3": L[3].values, "L4": L[4].values,
         "dL3": (L[3] - L[2]).values, "dL4": (L[4] - L[3]).values,
     }, index=cultivos)
-    g = np.arange(n)   # un cultivo por fila: agrupar por fila es agrupar por cultivo
+    g = np.arange(n)   # one culture per row: grouping by row is grouping by culture
 
     puntajes = {
         "modelo_completo": np.array([p_mod[c] for c in cultivos]),
         "R1_lactato_hoy": L[4].values,
         "R2_pendiente_lactato": (L[4] - L[3]).values,
         "R3_trayectoria_lactato": oof_logistica(traj, y, g),
-        "R4_vcd_dia4": -V[4].values,          # mas VCD -> gira antes -> menor puntaje
+        "R4_vcd_dia4": -V[4].values,          # more VCD -> shifts earlier -> lower score
         "R5_vcd_y_lactato": oof_logistica(
             pd.DataFrame({"vcd4": V[4].values, "lac4": L[4].values,
                           "dvcd4": (V[4] - V[3]).values}, index=cultivos), y, g),
-        "R0_solo_el_dia": np.zeros(n),        # constante: no ordena nada
+        "R0_solo_el_dia": np.zeros(n),        # constant: ranks nothing
     }
 
     rng = np.random.default_rng(SEED)
@@ -192,6 +191,11 @@ def main() -> None:
                 d.append(roc_auc_score(y[i][ok], base[i][ok]) - roc_auc_score(y[i][ok], v[i][ok]))
             dif = roc_auc_score(y[~np.isnan(v)], base[~np.isnan(v)]) - a
             lo, hi = np.percentile(d, [2.5, 97.5])
+            # The difference is PAIRED: the model is re-scored on the same rows on which
+            # the rival is defined, so it is not the subtraction of the two AUC columns
+            # when the rival has missing values.
+            n_rival = int((~np.isnan(v)).sum())
+            auc_base_sub = float(roc_auc_score(y[~np.isnan(v)], base[~np.isnan(v)]))
         ab = []
         if nom != "R0_solo_el_dia":
             for i in idx:
@@ -199,14 +203,17 @@ def main() -> None:
                 if len(set(y[i][ok])) == 2:
                     ab.append(roc_auc_score(y[i][ok], v[i][ok]))
         ic = np.percentile(ab, [2.5, 97.5]) if ab else (np.nan, np.nan)
+        if nom in ("modelo_completo", "R0_solo_el_dia"):
+            n_rival, auc_base_sub = int((~np.isnan(v)).sum()), np.nan
         filas.append({"puntaje": nom, "auc": a, "auc_ic_bajo": ic[0], "auc_ic_alto": ic[1],
+                      "n_cultivos": n_rival, "auc_modelo_en_esas_filas": auc_base_sub,
                       "dif_vs_modelo": dif, "dif_ic_bajo": lo, "dif_ic_alto": hi,
                       "dif_ic_excluye_0": bool(lo > 0) if not np.isnan(lo) else False})
     riv = pd.DataFrame(filas)
     print(riv.round(4).to_string(index=False), "\n")
     riv.round(5).to_csv(TABLAS / "30_rivales_operativos.csv", index=False)
 
-    # --- puntos de operacion del modelo, con intervalos ---------------------
+    # --- operating points of the model, with intervals -----------------------
     filas = []
     for frac in FRACCIONES:
         u = float(np.quantile(base, 1 - frac))
@@ -231,16 +238,16 @@ def main() -> None:
     po.round(5).to_csv(TABLAS / "30_puntos_de_operacion.csv", index=False)
 
     mejor = po.loc[po.vpp.idxmax()]
-    print(f"\nVPP maximo: {mejor.vpp:.3f} marcando el {mejor.fraccion_marcada:.0%} "
-          f"({int(mejor.marcados)} lotes), contra {prev:.3f} al azar.")
+    print(f"\nMaximum PPV: {mejor.vpp:.3f} flagging {mejor.fraccion_marcada:.0%} "
+          f"({int(mejor.marcados)} batches), against {prev:.3f} at random.")
     r30 = po[po.fraccion_marcada == 0.30].iloc[0]
-    print(f"Marcando el 30%: VPP {r30.vpp:.3f} (IC Wilson {r30.vpp_ic_bajo:.3f} a "
-          f"{r30.vpp_ic_alto:.3f}), p exacta {r30.p_fisher_vpp_vs_azar:.4f}, "
-          f"{r30.lotes_ganados_vs_azar:.1f} lotes ganados sobre marcar al azar.")
+    print(f"Flagging 30%: PPV {r30.vpp:.3f} (Wilson CI {r30.vpp_ic_bajo:.3f} to "
+          f"{r30.vpp_ic_alto:.3f}), exact p {r30.p_fisher_vpp_vs_azar:.4f}, "
+          f"{r30.lotes_ganados_vs_azar:.1f} batches gained over flagging at random.")
     rango = po[(po.fraccion_marcada >= 0.05) & (po.fraccion_marcada <= 0.65)]
-    print(f"VPP entre el 5% y el 65% marcado: {rango.vpp.min():.2f} a {rango.vpp.max():.2f} "
-          f"(plano = ordenamiento debil en la cola).")
-    print("\nAnalisis POST HOC pedido en la ronda 6 de revision.")
+    print(f"PPV between 5% and 65% flagged: {rango.vpp.min():.2f} to {rango.vpp.max():.2f} "
+          f"(flat = weak ranking in the tail).")
+    print("\nPOST HOC analysis added when reviewing the work.")
 
 
 if __name__ == "__main__":

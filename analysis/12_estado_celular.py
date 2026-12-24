@@ -1,64 +1,63 @@
-"""
-12 - Predictor del shift dia a dia (modelo de riesgo discreto, interpretable).
+"""12 - Day-by-day shift predictor (discrete risk model, interpretable).
 
-De donde sale la idea: en COSMIC-dFBA (Gopalakrishnan et al. 2024) el cambio
-de estado metabolico se predice con un modelo logistico sencillo a partir de
-las condiciones del biorreactor (metabolitos que se agotan, oxigeno y
-temperatura). Aqui se adapta esa idea al shift de lactato en fed-batch, con
-lo que pidio la Dra. Kontoravdi: momento del shift, que se asocia con el,
-interpretabilidad y 1-2 dias de anticipacion.
+Where the idea comes from: in COSMIC-dFBA (Gopalakrishnan et al. 2024) the
+change of metabolic state is predicted with a simple logistic model from the
+bioreactor conditions (metabolites running out, oxygen and temperature). Here
+that idea is adapted to the lactate shift in fed-batch, with what Dr.
+Kontoravdi asked for: timing of the shift, what is associated with it,
+interpretability and 1-2 days of anticipation.
 
-QUE SE MODELA
-Cada cultivo aporta una fila por dia mientras todavia no ha hecho el shift
-(formato "persona-periodo"). La pregunta de cada fila es:
+WHAT IS MODELLED
+Each culture contributes one row per day while it has not yet shifted
+("person-period" format). The question of each row is:
 
-    dado que el cultivo sigue produciendo lactato al dia t,
-    es el dia t su ultimo dia de produccion?
+    given that the culture is still producing lactate on day t,
+    is day t its last day of production?
 
-Eso es la "funcion de riesgo" (hazard) de un modelo de supervivencia en
-tiempo discreto, y se estima con una regresion logistica comun. Ventajas:
-- la prediccion se actualiza cada dia (ya no hay ventana fija de 4 dias);
-- los cultivos sin shift (censurados) entran sin trucos: aportan sus filas
-  hasta el ultimo dia, todas con 0;
-- cada coeficiente se lee como "cuanto cambia el riesgo de que hoy sea el
-  ultimo dia de produccion por cada desviacion estandar de la variable".
+That is the "hazard function" of a discrete-time survival model, estimated with
+an ordinary logistic regression. Advantages:
+- the prediction is updated every day (no fixed 4-day window any more);
+- cultures without a shift (censored) enter without tricks: they contribute
+  their rows up to the last day, all with 0;
+- each coefficient reads as "how much the risk that today is the last day of
+  production changes per standard deviation of the variable".
 
-Etiqueta: definicion final del script 11 (tasa especifica, filtro de 15%).
-Se excluyen C33 y C34 (no acumulan lactato).
+Label: final definition of script 11 (specific rate, 15% filter). C33 and C34
+are excluded (they do not accumulate lactate).
 
-ANTICIPACION
-- Adelanto de 1 dia: se usan los datos hasta el dia t. La bajada del lactato
-  se ve hasta la muestra del dia t+1.
-- Adelanto de 2 dias: se usan los datos hasta el dia t-1.
+ANTICIPATION
+- 1-day lead: data up to day t are used. The lactate drop is seen up to the
+  sample of day t+1.
+- 2-day lead: data up to day t-1 are used.
 
-VARIABLES (todas conocidas en el momento de predecir)
-- dia del cultivo, como categorias (un indicador por dia): el riesgo basal
-  cambia con la edad del cultivo y NO de forma lineal. Con el dia como numero
-  el baseline salia artificialmente debil (AUC 0.79 contra 0.83 con
-  categorias), y las mediciones parecian aportar mas de lo que aportan:
-  la VCD, que sube con el tiempo, absorbia la parte no lineal del dia.
-- receta: temperatura del dia, si hoy bajo la temperatura, y si manana baja
-  (el cambio esta programado de antemano; lo confirmo la Dra. Kontoravdi).
-- mediciones: VCD y su cambio diario, glutamina, glutamato, amonio, pH,
-  osmolalidad, glucosa, pO2 y pCO2.
-- NO se usa nada de lactato: el lactato define la etiqueta, usarlo seria
-  medir el desenlace con el mismo instrumento.
-Los huecos se rellenan solo hacia adelante dentro de cada cultivo (nunca con
-datos futuros); lo que sigue faltando se imputa con la mediana del fold de
-entrenamiento.
+VARIABLES (all known at prediction time)
+- culture day, as categories (one indicator per day): the baseline risk changes
+  with culture age and NOT linearly. With day as a number the baseline came out
+  artificially weak (AUC 0.79 against 0.83 with categories), and the
+  measurements seemed to add more than they do: VCD, which rises with time,
+  absorbed the non-linear part of the day.
+- recipe: temperature of the day, whether the temperature dropped today, and
+  whether it drops tomorrow (the change is scheduled in advance; confirmed by
+  Dr. Kontoravdi).
+- measurements: VCD and its daily change, glutamine, glutamate, ammonium, pH,
+  osmolality, glucose, pO2 and pCO2.
+- NOTHING about lactate is used: lactate defines the label, using it would be
+  measuring the outcome with the same instrument.
+Gaps are filled only forwards within each culture (never with future data); what
+is still missing is imputed with the training fold median.
 
-VALIDACION
-Ahora hay varias filas por cultivo, asi que la particion se hace POR CULTIVO
-(StratifiedGroupKFold): las filas de un mismo cultivo nunca quedan repartidas
-entre entrenamiento y prueba. Mezclarlas seria fuga de informacion.
-Se compara el AUC por fila de cuatro modelos anidados:
-  M0 solo dia | M1 dia + receta | M2 dia + mediciones | M3 dia + receta + mediciones
-Y M3 dejando fuera un grupo de volumen completo.
-Coeficientes de M3 con intervalos por bootstrap de cultivos.
+VALIDATION
+There are now several rows per culture, so the split is made BY CULTURE
+(StratifiedGroupKFold): the rows of one culture are never split between training
+and test. Mixing them would be information leakage.
+The per-row AUC of four nested models is compared:
+  M0 day only | M1 day + recipe | M2 day + measurements | M3 day + recipe + measurements
+And M3 leaving out a whole volume group.
+M3 coefficients with intervals by bootstrap of cultures.
 
-Ejecutar:  python analysis/12_estado_celular.py
+Run:  python analysis/12_estado_celular.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import warnings
@@ -82,7 +81,7 @@ MEDICIONES = {"VCD": "vcd", "[Glutamine]": "glutamina", "[Glutamate]": "glutamat
 
 
 def persona_periodo(raw: pd.DataFrame, et: pd.DataFrame, adelanto: int) -> pd.DataFrame:
-    """Una fila por cultivo y dia hasta el shift (o la censura)."""
+    """One row per culture and day up to the shift (or censoring)."""
     filas = []
     for cult, g in raw.sort_values("day").groupby("cult"):
         if cult not in et.index or et.loc[cult, "excluir"]:
@@ -90,18 +89,18 @@ def persona_periodo(raw: pd.DataFrame, et: pd.DataFrame, adelanto: int) -> pd.Da
         g = g.set_index("day")
         dias = np.arange(1, int(g.index.max()) + 1)
         g = g.reindex(dias)
-        x = g[list(MEDICIONES)].ffill().rename(columns=MEDICIONES)  # solo hacia adelante
+        x = g[list(MEDICIONES)].ffill().rename(columns=MEDICIONES)  # forwards only
         x["dvcd"] = x["vcd"].diff()
         temp = g["Temperature"].ffill()
         rec = pd.DataFrame({"temperatura": temp,
                             "bajo_T_hoy": (temp.diff() < 0).astype(int),
-                            # programado de antemano: se conoce el dia anterior
+                            # scheduled in advance: known the day before
                             "baja_T_manana": (temp.shift(-1) < temp).astype(int)}, index=dias)
         X = x.join(rec)
-        if adelanto == 2:  # se predice con lo que se sabia el dia anterior...
+        if adelanto == 2:  # predicted with what was known the day before...
             med = [c for c in X.columns if c not in ("baja_T_manana",)]
             X[med] = X[med].shift(1)
-            # ...y la receta programada sigue conociendose: baja manana o pasado
+            # ...and the scheduled recipe is still known: drops tomorrow or the day after
             X["baja_T_manana"] = ((temp.shift(-1) < temp) | (temp.diff() < 0)).astype(int)
         evento, dia_ev, tiempo = et.loc[cult, ["evento", "dia", "tiempo"]]
         ultimo = int(dia_ev) if evento else int(tiempo)
@@ -137,7 +136,7 @@ def main() -> None:
     et = pd.read_csv(TABLAS / "etiquetas_evento_tasa.csv", index_col="cult")
     medic = list(MEDICIONES.values()) + ["dvcd"]
     receta = ["temperatura", "bajo_T_hoy", "baja_T_manana"]
-    dia = [f"d{k}" for k in range(3, 12)] + ["d12p"]  # dia 2 = referencia
+    dia = [f"d{k}" for k in range(3, 12)] + ["d12p"]  # day 2 = reference
     conjuntos = {"M0 dia": dia, "M1 dia + receta": dia + receta,
                  "M2 dia + mediciones": dia + medic,
                  "M3 dia + receta + mediciones": dia + receta + medic}
@@ -145,8 +144,8 @@ def main() -> None:
     resumen = []
     for adelanto in (1, 2):
         pp = persona_periodo(raw, et, adelanto)
-        print(f"\n=== Adelanto de {adelanto} dia(s): {len(pp)} filas, {pp['cult'].nunique()} cultivos, "
-              f"{int(pp['y'].sum())} eventos ===")
+        print(f"\n=== Lead of {adelanto} day(s): {len(pp)} rows, {pp['cult'].nunique()} cultures, "
+              f"{int(pp['y'].sum())} events ===")
         for nombre, cols in conjuntos.items():
             auc, sd, br = auc_cv(pp, cols)
             resumen.append({"adelanto_dias": adelanto, "modelo": nombre,
@@ -157,8 +156,8 @@ def main() -> None:
 
     pd.DataFrame(resumen).to_csv(TABLAS / "estado_auc.csv", index=False)
 
-    # --- transferencia: dejar fuera un grupo de volumen ------------------
-    print("\n=== M3 dejando fuera un grupo de volumen (adelanto 1 dia) ===")
+    # --- transfer: leave out a volume group ------------------
+    print("\n=== M3 leaving out a volume group (1-day lead) ===")
     cols = conjuntos["M3 dia + receta + mediciones"]
     logo = []
     for gr, n in pp1.groupby("grupo")["cult"].nunique().items():
@@ -175,8 +174,8 @@ def main() -> None:
     logo.to_csv(TABLAS / "estado_logo.csv", index=False)
     print(logo.to_string(index=False))
 
-    # --- coeficientes con bootstrap por cultivo ---------------------------
-    print("\n=== Coeficientes de M3 (adelanto 1 dia): odds ratio por desviacion estandar ===")
+    # --- coefficients with bootstrap by culture ---------------------------
+    print("\n=== M3 coefficients (1-day lead): odds ratio per standard deviation ===")
     full = modelo().fit(pp1[cols], pp1["y"])
     coef = pd.Series(full.named_steps["m"].coef_[0], index=cols)
     rng = np.random.default_rng(SEED)
@@ -192,13 +191,13 @@ def main() -> None:
     tabla = pd.DataFrame({"odds_ratio": np.exp(coef),
                           "ic_bajo": np.exp(np.percentile(boot, 2.5, axis=0)),
                           "ic_alto": np.exp(np.percentile(boot, 97.5, axis=0))}, index=cols)
-    tabla = tabla.drop(index=dia)  # los indicadores de dia son el riesgo basal
+    tabla = tabla.drop(index=dia)  # the day indicators are the baseline risk
     tabla["ic_excluye_1"] = (tabla["ic_bajo"] > 1) | (tabla["ic_alto"] < 1)
     tabla = tabla.reindex(tabla["odds_ratio"].apply(lambda v: abs(np.log(v))).sort_values(ascending=False).index)
     tabla.round(3).to_csv(TABLAS / "estado_coeficientes.csv")
     print(tabla.round(2).to_string())
-    print("\nOdds ratio > 1: valores altos de la variable se asocian con que HOY sea el ultimo "
-          "dia de produccion (shift inminente). < 1: lo retrasan. Asociacion, no causa.")
+    print("\nOdds ratio > 1: high values of the variable are associated with TODAY being the last "
+          "day of production (imminent shift). < 1: they delay it. Association, not cause.")
 
 
 if __name__ == "__main__":

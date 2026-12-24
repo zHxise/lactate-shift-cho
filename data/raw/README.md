@@ -1,51 +1,50 @@
-# Como obtener el dataset del caso de estudio
+# How to get the case-study dataset
 
-Este directorio esta vacio a proposito.
+This directory is empty on purpose.
 
-El caso de estudio usa el material suplementario `mmc3.xlsx` de:
+The case study uses the supplementary material `mmc3.xlsx` of:
 
 > Gangadharan, N., Sewell, D., Turner, R., Field, R., Cheeks, M., Oliver, S.G., Slater, N.K.H.,
 > Dikicioglu, D. (2021). *Data intelligence for process performance prediction in
 > biologics manufacturing.* Computers & Chemical Engineering, 146, 107226.
 > https://doi.org/10.1016/j.compchemeng.2021.107226
 
-**El articulo y su material suplementario estan bajo copyright de Elsevier y no
-son de acceso abierto.** Por eso el archivo no se redistribuye aqui. Para
-reproducir el caso de estudio hay que descargarlo por cuenta propia desde la
-pagina del articulo (se necesita acceso institucional o compra) y colocarlo en
-este directorio.
+**The article and its supplementary material are under Elsevier copyright and are
+not open access.** That is why the file is not redistributed here. To reproduce
+the case study you have to download it yourself from the article page
+(institutional access or purchase is needed) and place it in this directory.
 
-El manuscrito aceptado si esta disponible en abierto en el repositorio de UCL:
-https://discovery.ucl.ac.uk/id/eprint/10119588/ (util para leer el metodo,
-aunque no incluye el suplemento de datos).
+The accepted manuscript is openly available in the UCL repository:
+https://discovery.ucl.ac.uk/id/eprint/10119588/ (useful for reading the method,
+although it does not include the data supplement).
 
-## Verificacion
+## Verification
 
-Una vez descargado, deberia quedar como:
+Once downloaded, it should be:
 
 ```
 data/raw/1-s2_0-S0098135421000041-mmc3.xlsx
 ```
 
-con este SHA-256:
+with this SHA-256:
 
 ```
 d572a1aa4a74bbaecb10046e759364d1740dc8731de86661d7646ad14758e839
 ```
 
-Para comprobarlo:
+To check it:
 
 ```bash
 python analysis/00_verificar_datos.py
 ```
 
-## Si no tienes acceso al archivo
+## If you do not have access to the file
 
-El paquete `lactateshift` no lo necesita. Los tests y el ejemplo de uso
-funcionan con cultivos sinteticos generados en el momento:
+The `lactateshift` package does not need it. The tests and the usage example work
+with synthetic cultures generated on the spot:
 
 ```python
 from lactateshift import make_synthetic_cultures, detect_shift_batch
-series, verdad = make_synthetic_cultures(40, seed=0)
+series, truth = make_synthetic_cultures(40, seed=0)
 detect_shift_batch(series, id_col="culture", day_col="day", value_col="lactate")
 ```

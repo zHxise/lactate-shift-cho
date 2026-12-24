@@ -1,5 +1,6 @@
-"""Los scripts de examples/ deben correr con la instalacion minima
-(sin matplotlib)."""
+"""The scripts in examples/ must run with the minimal installation
+(without matplotlib).
+"""
 
 import subprocess
 import sys
@@ -12,9 +13,9 @@ def test_detectar_en_csv_sin_figuras(tmp_path):
     csv = tmp_path / "cultivos.csv"
     csv.write_text((RAIZ / "examples" / "ejemplo_cultivos.csv").read_text())
     r = subprocess.run([sys.executable, str(RAIZ / "examples" / "detectar_en_mi_csv.py"),
-                        str(csv), "--sin-figuras"], capture_output=True, text=True)
+                        str(csv), "--no-figures"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "6 de 7 cultivos con shift" in r.stdout
+    assert "6 of 7 cultures with a detected shift" in r.stdout
 
 
 def test_detectar_en_csv_con_columnas_equivocadas(tmp_path):
@@ -23,29 +24,29 @@ def test_detectar_en_csv_con_columnas_equivocadas(tmp_path):
     r = subprocess.run([sys.executable, str(RAIZ / "examples" / "detectar_en_mi_csv.py"),
                         str(csv)], capture_output=True, text=True)
     assert r.returncode == 1
-    assert "faltan columnas" in r.stdout
+    assert "missing columns" in r.stdout
 
 
-# --- archivos con problemas comunes
+# --- files with common problems
 
 def _correr(tmp_path, contenido, *extra):
     csv = tmp_path / "datos.csv"
     csv.write_text(contenido, encoding="utf-8")
     return subprocess.run([sys.executable, str(RAIZ / "examples" / "detectar_en_mi_csv.py"),
-                           str(csv), "--sin-figuras", *extra], capture_output=True, text=True)
+                           str(csv), "--no-figures", *extra], capture_output=True, text=True)
 
 
 def test_csv_vacio_da_mensaje_claro(tmp_path):
     r = _correr(tmp_path, "culture,day,lactate\n")
     assert r.returncode == 1
-    assert "no tiene datos" in r.stdout
+    assert "has no data" in r.stdout
     assert "Traceback" not in r.stderr
 
 
 def test_texto_en_una_celda_dice_la_fila(tmp_path):
-    r = _correr(tmp_path, "culture,day,lactate\nA,1,0.5\nA,2,tres\n")
+    r = _correr(tmp_path, "culture,day,lactate\nA,1,0.5\nA,2,three\n")
     assert r.returncode == 1
-    assert "fila 3" in r.stdout and "'tres' no es un numero" in r.stdout
+    assert "row 3" in r.stdout and "'three' is not a number" in r.stdout
 
 
 def test_csv_de_excel_en_espanol(tmp_path):
@@ -53,7 +54,7 @@ def test_csv_de_excel_en_espanol(tmp_path):
                                         enumerate(["0,5", "1,5", "3,0", "4,0", "2,0", "1,0", "0,8"], 1)]
     r = _correr(tmp_path, "\n".join(filas) + "\n")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "1 de 1 cultivos con shift" in r.stdout
+    assert "1 of 1 cultures with a detected shift" in r.stdout
 
 
 def test_orden_natural_de_cultivos(tmp_path):

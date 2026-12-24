@@ -1,52 +1,51 @@
-"""
-26 - El rival que conoce la receta de temperatura (la amenaza de Zalai).
+"""26 - The rival that knows the temperature recipe (the Zalai threat).
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-La seccion 3.5 del manuscrito declara una amenaza y no la evalua. Zalai et al.
-(2015) mostraron que el momento del shift se puede mover eligiendo cuando se
-hacen los cambios de pH y de temperatura. Si en esta plataforma la receta fija
-en buena medida el momento, entonces el rival correcto del modelo de riesgo no
-es "el dia del cultivo" sino "el dia del cultivo mas los dias que faltan para
-el cambio programado de temperatura". El propio manuscrito lo llama "the most
-serious threat to the interpretation of the model".
+Section 3.5 of the manuscript declares a threat and does not evaluate it. Zalai
+et al. (2015) showed that the timing of the shift can be moved by choosing when
+the pH and temperature changes are made. If in this platform the recipe largely
+fixes the timing, then the correct rival of the risk model is not "culture day"
+but "culture day plus the days remaining to the scheduled temperature change".
+The manuscript itself calls it "the most serious threat to the interpretation of
+the model".
 
-Este script lo evalua con el mismo protocolo del script 15, de modo que la
-comparacion es la misma que la del resultado principal:
+This script evaluates it with the same protocol as script 15, so that the
+comparison is the same as that of the main result:
 
-  R0  dia solo                      (el rival publicado)
-  R1  dia + receta de temperatura   (el rival de Zalai, nuevo aqui)
-  M3  modelo completo               (dia + receta + mediciones del dia)
+  R0  day only                     (the published rival)
+  R1  day + temperature recipe     (Zalai's rival, new here)
+  M3  full model                   (day + recipe + measurements of the day)
 
-La variable de la receta es la distancia en dias al cambio programado:
-dias_al_cambio = dia_del_cambio - dia (positiva antes del cambio, 0 el dia del
-cambio, negativa despues), mas un indicador de si el cultivo tiene cambio. Para
-los cultivos sin cambio la distancia se pone en un valor centinela y el
-indicador la apaga. Se entra como categorias (<=-3, -2, -1, 0, +1, +2, >=+3)
-para no imponer forma funcional, igual que se hace con el dia del cultivo.
+The recipe variable is the distance in days to the scheduled change:
+dias_al_cambio = change_day - day (positive before the change, 0 the day of the
+change, negative afterwards), plus an indicator of whether the culture has a
+change. For cultures without a change the distance is set to a sentinel value and
+the indicator switches it off. It enters as categories (<=-3, -2, -1, 0, +1, +2,
+>=+3) so as not to impose a functional form, as is done with the culture day.
 
-Esto es un analisis POST HOC pedido en revision: no estaba en ningun protocolo
-previo. Se reporta como tal.
+This is a POST HOC analysis requested in review: it was not in any previous
+protocol. It is reported as such.
 
-LECTURA
+READING
 
-- Si M3 sigue ganandole a R1 por un margen con IC que excluye 0, la amenaza de
-  Zalai queda acotada: las mediciones del cultivo aportan por encima de la
-  receta, y no solo por encima del calendario.
-- Si R1 alcanza a M3, entonces lo que el modelo "descubre" es en buena parte la
-  receta, y hay que decirlo en el abstract.
-- La comparacion R1 contra R0 dice cuanto de la informacion del modelo esta ya
-  en la receta.
+- If M3 still beats R1 by a margin whose CI excludes 0, Zalai's threat is
+  bounded: the culture measurements contribute on top of the recipe, and not only
+  on top of the calendar.
+- If R1 catches up with M3, then what the model "discovers" is largely the
+  recipe, and it must be said in the abstract.
+- The comparison R1 against R0 tells how much of the model's information is
+  already in the recipe.
 
-SALIDA
+OUTPUT
    outputs/tablas/26_rival_receta.csv
 
-Requiere: el dataset, etiquetas_evento_tasa.csv (script 11) y
+Requires: the dataset, etiquetas_evento_tasa.csv (script 11) and
 receta_temperatura.csv (script 09).
 
-Ejecutar:  python analysis/26_rival_receta.py
+Run:  python analysis/26_rival_receta.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -69,19 +68,19 @@ c15 = import_module("15_correcciones_auditoria")
 SEED = 0
 N_BOOT = 300
 DIA_MINIMO = 4
-# categorias de la distancia al cambio programado de temperatura
+# categories of the distance to the scheduled temperature change
 BINS = [("tm3", lambda d: d <= -3), ("tm2", lambda d: d == -2), ("tm1", lambda d: d == -1),
         ("t0", lambda d: d == 0), ("tp1", lambda d: d == 1), ("tp2", lambda d: d == 2),
         ("tp3", lambda d: d >= 3)]
 
 
 def variables_receta(pp: pd.DataFrame, rec: pd.DataFrame) -> pd.DataFrame:
-    """Distancia en dias al cambio programado de temperatura, como categorias.
+    """Distance in days to the scheduled temperature change, as categories.
 
-    dias_al_cambio = dia_del_cambio - dia del cultivo. Positiva antes del
-    cambio. Los cultivos sin cambio (o sin dato de temperatura) tienen todas
-    las categorias en 0 y el indicador 'tiene_cambio' en 0, asi que el modelo
-    les asigna el riesgo basal del dia.
+    dias_al_cambio = change_day - culture day. Positive before the change. Cultures
+    without a change (or without temperature data) have all categories at 0 and the
+    indicator 'tiene_cambio' at 0, so the model assigns them the baseline risk of the
+    day.
     """
     pp = pp.copy()
     dia_cambio = rec["tshift_day"].reindex(pp["cult"]).to_numpy()
@@ -94,7 +93,7 @@ def variables_receta(pp: pd.DataFrame, rec: pd.DataFrame) -> pd.DataFrame:
 
 
 def evaluar(pp: pd.DataFrame, cols: dict) -> pd.DataFrame:
-    """AUC fuera de fold de cada conjunto de variables, en todas las filas y en dias >= 4."""
+    """Out-of-fold AUC of each variable set, on all rows and on days >= 4."""
     tarde = (pp["dia"] >= DIA_MINIMO).to_numpy()
     y = pp["y"].to_numpy()
     pred = {k: c15.predicciones_fuera_de_fold(pp, v) for k, v in cols.items()}
@@ -106,7 +105,7 @@ def evaluar(pp: pd.DataFrame, cols: dict) -> pd.DataFrame:
                       "auc_dia4mas": roc_auc_score(y[tarde], p[tarde])})
     res = pd.DataFrame(filas).set_index("modelo")
 
-    # diferencias pareadas con IC por bootstrap de cultivos, en dias >= 4
+    # paired differences with CI by bootstrap of cultures, on days >= 4
     comparaciones = [("R1_receta", "R0_dia"), ("M3_completo", "R0_dia"), ("M3_completo", "R1_receta")]
     difs = []
     for a, b in comparaciones:
@@ -123,8 +122,8 @@ def main() -> None:
     for archivo in ("etiquetas_evento_tasa.csv", "receta_temperatura.csv"):
         if not (TABLAS / archivo).exists():
             raise FileNotFoundError(
-                f"No esta {TABLAS / archivo}.\n"
-                "Corre antes: python analysis/09_receta_temperatura.py y 11_definicion_final.py")
+                f"{TABLAS / archivo} is missing.\n"
+                "Run first: python analysis/09_receta_temperatura.py and 11_definicion_final.py")
     raw_l, _ = c15.qc_gases(raw)
     et = pd.read_csv(TABLAS / "etiquetas_evento_tasa.csv", index_col="cult")
     rec = pd.read_csv(TABLAS / "receta_temperatura.csv", index_col="cult")
@@ -132,8 +131,8 @@ def main() -> None:
     pp = est.persona_periodo(raw_l, et, adelanto=1)
     pp = variables_receta(pp, rec)
     con_cambio = int(pp.groupby("cult")["tiene_cambio"].max().sum())
-    print(f"{len(pp)} filas, {pp['cult'].nunique()} cultivos, {int(pp['y'].sum())} eventos; "
-          f"{con_cambio} cultivos con cambio de temperatura programado")
+    print(f"{len(pp)} rows, {pp['cult'].nunique()} cultures, {int(pp['y'].sum())} events; "
+          f"{con_cambio} cultures with a scheduled temperature change")
 
     dia = [f"d{k}" for k in range(3, 12)] + ["d12p"]
     receta_T = ["tiene_cambio"] + [n for n, _ in BINS]
@@ -145,9 +144,9 @@ def main() -> None:
         "M3_mas_receta": dia + ["temperatura", "bajo_T_hoy", "baja_T_manana"] + mediciones + receta_T,
     }
     res, difs = evaluar(pp, cols)
-    print("\n=== AUC fuera de fold (5 particiones agrupadas por cultivo x 5 repeticiones) ===")
+    print("\n=== Out-of-fold AUC (5 splits grouped by culture x 5 repetitions) ===")
     print(res.round(4).to_string(index=False))
-    print(f"\n=== Diferencias en dias >= {DIA_MINIMO} (IC 95% por bootstrap de cultivos) ===")
+    print(f"\n=== Differences on days >= {DIA_MINIMO} (95% CI by bootstrap of cultures) ===")
     print(difs.round(4).to_string(index=False))
 
     salida = res.merge(difs.assign(modelo=difs["comparacion"].str.split(" - ").str[0]),
@@ -155,15 +154,15 @@ def main() -> None:
     salida.round(5).to_csv(TABLAS / "26_rival_receta.csv", index=False)
 
     d_m3_r1 = difs.set_index("comparacion").loc["M3_completo - R1_receta"]
-    print("\nLectura:")
+    print("\nReading:")
     if d_m3_r1["ic_excluye_0"] and d_m3_r1["dif_auc_dia4mas"] > 0:
-        print("  El modelo completo le gana al rival que conoce la receta: las mediciones del")
-        print("  cultivo aportan por encima del calendario Y de la receta de temperatura.")
+        print("  The full model beats the rival that knows the recipe: the culture")
+        print("  measurements contribute on top of the calendar AND of the temperature recipe.")
     else:
-        print("  El rival que conoce la receta ALCANZA al modelo completo: buena parte de lo que")
-        print("  el modelo detecta ya esta en la receta. Hay que decirlo en el resumen.")
-    print(f"\nTabla en {TABLAS / '26_rival_receta.csv'}")
-    print("Analisis POST HOC pedido en revision; no estaba en ningun protocolo previo.")
+        print("  The rival that knows the recipe CATCHES UP with the full model: much of what")
+        print("  the model detects is already in the recipe. It must be said in the abstract.")
+    print(f"\nTable in {TABLAS / '26_rival_receta.csv'}")
+    print("POST HOC analysis requested in review; it was not in any previous protocol.")
 
 
 if __name__ == "__main__":

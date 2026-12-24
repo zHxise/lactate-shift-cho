@@ -1,11 +1,11 @@
-"""Cultivos sinteticos con dia del shift conocido.
+"""Synthetic cultures with a known shift day.
 
-Sirven para probar el paquete y correr los tests sin el dataset del caso de
-estudio, que no se puede redistribuir. No reproducen la forma de un cultivo
-real (aqui la caida es mas brusca que la subida), solo sirven para verificar
-el detector.
+They serve to try the package and run the tests without the case-study
+dataset, which cannot be redistributed. They do not reproduce the shape of a
+real culture (here the drop is sharper than the rise); they only serve to
+check the detector.
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 from __future__ import annotations
@@ -28,17 +28,17 @@ def make_culture(
     missing_frac: float = 0.0,
     rng: np.random.Generator | None = None,
 ) -> pd.DataFrame:
-    """Genera un cultivo sintetico.
+    """Generate a synthetic culture.
 
     Parameters
     ----------
     shift_day:
-        Dia en que la serie cambia de subir a bajar. ``None`` produce una serie
-        monotona creciente (un cultivo que nunca hace el shift).
+        Day on which the series changes from rising to falling. ``None`` produces a
+        monotonically increasing series (a culture that never shifts).
     rebound_day:
-        Si se da, la serie vuelve a subir a partir de ese dia (rebote tardio).
+        If given, the series rises again from that day (late rebound).
     missing_frac:
-        Fraccion de dias que se eliminan, para simular muestreo incompleto.
+        Fraction of days removed, to simulate incomplete sampling.
     """
     rng = rng or np.random.default_rng(0)
     days = np.arange(1, duration + 1, dtype=float)
@@ -61,7 +61,7 @@ def make_culture(
     df = pd.DataFrame({"day": days, "lactate": v})
     if missing_frac > 0:
         keep = rng.random(len(df)) >= missing_frac
-        keep[0] = keep[-1] = True  # conservar extremos
+        keep[0] = keep[-1] = True  # keep the end points
         df = df[keep]
     return df.reset_index(drop=True)
 
@@ -73,14 +73,14 @@ def make_synthetic_cultures(
     rebound_frac: float = 0.25,
     never_shift_frac: float = 0.10,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Genera ``n`` cultivos sinteticos.
+    """Generate ``n`` synthetic cultures.
 
     Returns
     -------
-    (series, verdad)
-        ``series`` en formato largo con columnas ``culture``, ``day``,
-        ``lactate``. ``verdad`` con el dia del shift real por cultivo
-        (``NaN`` si no lo hay), para comparar contra lo que detecte el modelo.
+    (series, truth)
+        ``series`` in long format with columns ``culture``, ``day``, ``lactate``.
+        ``truth`` with the true shift day per culture (``NaN`` if there is none),
+        to compare against what the model detects.
     """
     rng = np.random.default_rng(seed)
     partes, verdad = [], []

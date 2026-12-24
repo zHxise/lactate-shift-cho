@@ -1,98 +1,92 @@
-# Como se extrajeron las curvas
+# How the curves were extracted
 
-Escrito antes de correr el detector sobre ellas. Complementa `PROTOCOLO.md`;
-lo que aqui se aparta del protocolo esta marcado como **desviacion**.
+Written before running the detector on them. It complements `PROTOCOLO.md`; what
+departs from the protocol here is marked as a **deviation**.
 
-`curvas.csv` se genera con `python validacion_externa/digitalizar.py`
-(requiere los PDF en `fuentes/` y `pip install pymupdf`). Con `--control`
-dibuja los puntos extraidos encima de cada figura original para revisarlos a
-simple vista.
+`curvas.csv` is generated with `python validacion_externa/digitalizar.py`
+(requires the PDFs in `fuentes/` and `pip install pymupdf`). With `--control` it
+draws the extracted points over each original figure for visual review.
 
-## Resumen
+## Summary
 
-| Articulo | Figura | Curvas | Metodo | Puntos |
+| Paper | Figure | Curves | Method | Points |
 |---|---|---|---|---|
-| Lularevic 2019 (tesis, UCL) | 4.4 B y D | CY01, 3C12, R33A, EB7 | vectorial, exacto | 9, 11, 11, 11 |
-| Becker et al. 2019 | 2D | NOB, COP | automatico por color y forma | 26, 15 |
-| Becker et al. 2019 | 2D | REF | lectura manual | 14 |
-| Yin et al. 2025 | 2d | vvm_bajo, vvm_alto | lectura manual | 15, 15 |
+| Lularevic 2019 (thesis, UCL) | 4.4 B and D | CY01, 3C12, R33A, EB7 | vector, exact | 9, 11, 11, 11 |
+| Becker et al. 2019 | 2D | NOB, COP | automatic by colour and shape | 26, 15 |
+| Becker et al. 2019 | 2D | REF | manual reading | 14 |
+| Yin et al. 2025 | 2d | vvm_bajo, vvm_alto | manual reading | 15, 15 |
 
-9 curvas de 3 articulos independientes entre si y del caso de estudio.
+9 curves from 3 papers independent of one another and of the case study.
 
-## Lularevic 2019, Figura 4.4 (pagina impresa 110)
+## Lularevic 2019, Figure 4.4 (printed page 110)
 
-La figura es vectorial: cada marcador es un objeto del PDF con coordenadas
-exactas. Se identifican por color de relleno y forma (circulos rojos = lactato
-de CY01 en el panel B; cuadrados negros, triangulos grises y rombos gris claro
-= 3C12, R33A y EB7 en el panel D). Los simbolos de la leyenda se descartan
-porque tienen texto justo a la derecha.
+The figure is vector: each marker is a PDF object with exact coordinates. They are
+identified by fill colour and shape (red circles = CY01 lactate in panel B; black
+squares, grey triangles and light-grey diamonds = 3C12, R33A and EB7 in panel D).
+Legend symbols are discarded because they have text immediately to the right.
 
-- Eje del tiempo: recta ajustada a los centros de los numeros del eje (h).
-- Eje del lactato: la pendiente sale de los numeros del eje y el cero se ancla
-  en la linea del eje horizontal. Comprobacion: los marcadores del tiempo 0,
-  que valen 0, caen sobre esa linea (error <= 0.01 mM).
-- Triangulos: el dato esta en el centroide del triangulo (con esa regla los
-  triangulos con lactato 0 caen exactamente en el eje; con el centro del
-  rectangulo que lo contiene quedarian 0.6 puntos arriba).
-- El muestreo no cae en multiplos exactos de 24 h (por ejemplo 21, 45, 71,
-  94, 117 h); se convierte a dias dividiendo entre 24 y el protocolo redondea.
+- Time axis: line fitted to the centres of the axis numbers (h).
+- Lactate axis: the slope comes from the axis numbers and the zero is anchored on
+  the horizontal axis line. Check: the time-0 markers, which are 0, fall on that
+  line (error <= 0.01 mM).
+- Triangles: the data point is at the centroid of the triangle (with that rule the
+  triangles with lactate 0 fall exactly on the axis; with the centre of the
+  bounding rectangle they would sit 0.6 points above).
+- Sampling does not fall on exact multiples of 24 h (for example 21, 45, 71, 94,
+  117 h); it is converted to days by dividing by 24 and the protocol rounds.
 
-## Becker et al. 2019, Figura 2D
+## Becker et al. 2019, Figure 2D
 
-La figura es una imagen (2008 x 1242 px; el panel D es el cuadrante inferior
-derecho). Calibracion con los centros de los numeros de los ejes; residuos del
-ajuste menores de 0.5 h y 0.1 mM.
+The figure is an image (2008 x 1242 px; panel D is the lower right quadrant).
+Calibration with the centres of the axis numbers; fit residuals below 0.5 h and
+0.1 mM.
 
-- **NOB** (circulos negros): se aislan con una apertura morfologica con un
-  disco de 13 px, que borra lineas, barras de error y texto y deja solo los
-  circulos (~17 px). Los 26 marcadores se ven completos.
-- **COP** (cuadrados rojos): mismo procedimiento por color. Solo se aceptan los
-  que se ven completos o casi (area >= 75% de un cuadrado aislado). Quedan 15,
-  de 142 a 311 h. Antes de 142 h los cuadrados estan tapados en parte por los
-  circulos de NOB y **se omiten en lugar de estimarse**.
-- **REF** (triangulos huecos): no se pueden aislar de forma automatica porque
-  se enciman con las barras de error y con COP. Lectura manual del centro del
-  triangulo sobre la figura ampliada; comprobada con correlacion de plantilla
-  (diferencias <= 0.6 mM). Antes de 142 h y a 166 h estan tapados y se omiten.
-  A 285 y 311 h el cuadrado de COP tapa la mitad superior y el triangulo se
-  ubico por su base visible.
-- Consecuencia: REF y COP empiezan en el dia 6. Lo omitido es el tramo de 0 a
-  130 h, donde las tres condiciones se enciman.
-- El muestreo es cada ~12 h. Al pasar a dias, el protocolo redondea y promedia
-  las dos muestras que caen en el mismo dia.
+- **NOB** (black circles): isolated with a morphological opening with a 13 px
+  disc, which erases lines, error bars and text and leaves only the circles
+  (~17 px). All 26 markers are fully visible.
+- **COP** (red squares): same procedure by colour. Only those visible completely or
+  almost (area >= 75% of an isolated square) are accepted. 15 remain, from 142 to
+  311 h. Before 142 h the squares are partly covered by the NOB circles and **are
+  omitted rather than estimated**.
+- **REF** (hollow triangles): they cannot be isolated automatically because they
+  overlap the error bars and COP. Manual reading of the triangle centre on the
+  enlarged figure; checked with template correlation (differences <= 0.6 mM).
+  Before 142 h and at 166 h they are covered and omitted. At 285 and 311 h the COP
+  square covers the upper half and the triangle was placed by its visible base.
+- Consequence: REF and COP start on day 6. What is omitted is the stretch from 0 to
+  130 h, where the three conditions overlap.
+- Sampling is every ~12 h. On converting to days, the protocol rounds and averages
+  the two samples that fall on the same day.
 
-## Yin et al. 2025, Figura 2d
+## Yin et al. 2025, Figure 2d
 
-Imagen en escala de grises. Los marcadores (circulos huecos para vvm baja,
-triangulos rellenos para vvm alta, segun la leyenda del panel a de la misma
-figura)
-se enciman con barras de error gruesas, asi que la lectura fue manual sobre la
-figura ampliada, con la cuadricula de las marcas de los ejes (g/L, dias 0-14).
-La figura de control usa esas mismas marcas para dibujar los valores leidos.
+Greyscale image. The markers (hollow circles for low vvm, filled triangles for
+high vvm, per the legend of panel a of the same figure) overlap thick error bars,
+so the reading was manual on the enlarged figure, with the grid of the axis ticks
+(g/L, days 0-14). The control figure uses those same ticks to draw the values read.
 
-Del dia 0 al 7 las dos condiciones son el mismo proceso (el cambio de difusor
-empieza el dia 7) y sus marcadores se superponen: se asigno el mismo valor a
-ambas curvas.
+From day 0 to 7 both conditions are the same process (the sparger change starts on
+day 7) and their markers overlap: the same value was assigned to both curves.
 
-## Desviaciones y limitaciones, registradas antes de detectar
+## Deviations and limitations, recorded before detecting
 
-1. **La extraccion no fue ciega.** Para aplicar el criterio 4 del protocolo
-   (que los autores declaren el dia) hubo que leer su texto antes de
-   digitalizar, asi que quien extrajo las curvas conocia las respuestas. Lo
-   que limita el efecto: el detector esta congelado por su huella; Lularevic
-   (vectorial) y NOB/COP (automaticos) no dependen de quien lee; los valores
-   manuales (REF, Yin) se pueden revisar contra la figura con `--control`.
-   Una replica ciega haria que otra persona digitalice sin leer el texto.
-2. **Yin, vvm alta: intervalo por fase, no por dia.** Los autores dicen que con
-   vvm alta el lactato paso a consumo en la fase estacionaria, que ellos
-   mismos definen como dias 7-14. Se toma ese intervalo porque el protocolo
-   admite intervalos, pero es de 8 dias y la prueba es poco exigente. El
-   resultado se reporta con y sin esta curva (lo segundo, como exploratorio).
-3. **Yin, Figura 1c excluida** por un motivo que el protocolo no previo: 16
-   corridas con simbolos encimados que no se pueden separar.
-4. **Objetivo no alcanzado:** el protocolo pedia al menos 10 curvas; hay 9.
-   Brunner 2018 quedo fuera por no poder obtener el PDF.
-5. **Definiciones distintas.** Lularevic declara el dia del maximo (`pico`).
-   Becker y Yin declaran cuando empieza o ocurre el consumo
-   (`inicio_consumo`), que por definicion cae despues del maximo. El detector
-   reporta el maximo, asi que en esas curvas un sesgo negativo es esperable.
+1. **The extraction was not blind.** To apply criterion 4 of the protocol (that the
+   authors state the day) their text had to be read before digitizing, so whoever
+   extracted the curves knew the answers. What limits the effect: the detector is
+   frozen by its hash; Lularevic (vector) and NOB/COP (automatic) do not depend on
+   the reader; the manual values (REF, Yin) can be checked against the figure with
+   `--control`. A blind replication would have another person digitize without
+   reading the text.
+2. **Yin, high vvm: interval per phase, not per day.** The authors say that at high
+   vvm lactate switched to consumption in the stationary phase, which they
+   themselves define as days 7-14. That interval is taken because the protocol
+   allows intervals, but it spans 8 days and the test is not demanding. The result
+   is reported with and without this curve (the latter as exploratory).
+3. **Yin, Figure 1c excluded** for a reason the protocol did not foresee: 16 runs
+   with overlapping symbols that cannot be separated.
+4. **Target not reached:** the protocol asked for at least 10 curves; there are 9.
+   Brunner 2018 was left out because the PDF could not be obtained.
+5. **Different definitions.** Lularevic states the day of the maximum (`pico`).
+   Becker and Yin state when consumption starts or occurs (`inicio_consumo`), which
+   by definition falls after the maximum. The detector reports the maximum, so on
+   those curves a negative bias is expected.

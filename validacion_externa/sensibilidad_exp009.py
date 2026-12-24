@@ -1,11 +1,12 @@
-"""EXPLORATORIO (escrito despues de ver el resultado primario; ver RESULTADO_externa_v2.md).
+"""EXPLORATORY (written after seeing the primary result; see RESULTADO_externa_v2.md).
 
-El protocolo prohibe extrapolar la rejilla diaria. EXP009 tiene su primera medicion de
-lactato a las 24.5 h (el valor de t=0 es NaN), asi que el dia 1 (24 h) quedaba fuera del
-rango muestreado y los dos reactores se excluyeron por "menos de 6 dias", aunque tienen
-datos de sobra. Aqui se repite EXACTAMENTE el analisis principal tolerando 1 h de
-extrapolacion constante al inicio (np.interp mantiene el primer valor). Nada mas cambia.
-Las salidas van a sensibilidad_exp009/, sin tocar los archivos del analisis principal.
+The protocol forbids extrapolating the daily grid. EXP009 has its first lactate
+measurement at 24.5 h (the value at t=0 is NaN), so day 1 (24 h) fell outside the
+sampled range and both reactors were excluded for "fewer than 6 days", although
+they have plenty of data. Here EXACTLY the main analysis is repeated, tolerating
+1 h of constant extrapolation at the start (np.interp holds the first value).
+Nothing else changes. The outputs go to sensibilidad_exp009/, without touching the
+files of the main analysis.
 """
 import sys
 from pathlib import Path

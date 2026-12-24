@@ -1,59 +1,57 @@
-"""
-10 - El shift definido con la tasa especifica de lactato, no con la concentracion.
+"""10 - The shift defined with the specific lactate rate, not with concentration.
 
-Por que: la Dra. Kontoravdi senalo que definir el shift con la concentracion
-de lactato "probablemente no" es aceptable, y recomendo Gopalakrishnan et al.
-(2024, COSMIC-dFBA), donde los cambios metabolicos se caracterizan con tasas
-de consumo y secrecion, no con concentraciones.
+Why: Dr. Kontoravdi pointed out that defining the shift with lactate
+concentration is "probably not" acceptable, and recommended Gopalakrishnan et
+al. (2024, COSMIC-dFBA), where metabolic changes are characterized with
+consumption and secretion rates, not with concentrations.
 
-La idea, con un balance de materia de lactato en fed-batch:
+The idea, with a lactate mass balance in fed-batch:
 
     dL/dt = q * X - D * L
 
-    L  concentracion de lactato
-    X  densidad de celulas viables (VCD)
-    q  tasa especifica de lactato (por celula): q > 0 produce, q < 0 consume
-    D  tasa de dilucion por la alimentacion (volumen alimentado / volumen / dia)
+    L  lactate concentration
+    X  viable cell density (VCD)
+    q  specific lactate rate (per cell): q > 0 produces, q < 0 consumes
+    D  dilution rate from feeding (fed volume / volume / day)
 
-Despejando, la tasa por celula en un intervalo de un dia es:
+Solving, the per-cell rate over a one-day interval is:
 
-    q = (delta L + D * L_medio) / (integral de X en el intervalo)
+    q = (delta L + D * L_mean) / (integral of X over the interval)
 
-El denominador es la densidad celular integrada (IVCD) del intervalo. Como
-siempre es positiva, SIN dilucion (D = 0) el signo de q es el mismo que el de
-delta L: el momento en que q se vuelve negativa coincide con el de la
-derivada de la concentracion. La dilucion es lo que puede separarlos: si la
-alimentacion diluye el lactato, la concentracion baja aunque las celulas no
-lo consuman todavia.
+The denominator is the integrated cell density (IVCD) of the interval. Since it
+is always positive, WITHOUT dilution (D = 0) the sign of q is the same as that
+of delta L: the moment q turns negative coincides with that of the derivative
+of concentration. Dilution is what can separate them: if feeding dilutes
+lactate, concentration falls even though the cells do not consume it yet.
 
-El problema: el dataset no trae el regimen de alimentacion, asi que D no se
-conoce. Lo que si se puede hacer es un analisis de sensibilidad: repetir la
-deteccion suponiendo diluciones de 0 a 5% del volumen por dia (un rango
-generoso para fed-batch) y ver si el dia del shift cambia. Si no cambia, la
-conclusion no depende de la dilucion. Si cambia, hay que decirlo.
+The problem: the dataset does not give the feeding regime, so D is unknown.
+What can be done is a sensitivity analysis: repeat the detection assuming
+dilutions from 0 to 5% of volume per day (a generous range for fed-batch) and
+see whether the shift day changes. If it does not, the conclusion does not
+depend on dilution. If it does, it must be said.
 
-Sobre la normalizacion min-max (x' = (x - min) / rango):
-- La forma y el signo de delta L se conservan (el rango es positivo).
-- El termino D * L necesita L real. Se usa L' suponiendo que el minimo real
-  del lactato es cercano a cero (el lactato llega a casi 0 en muchos cultivos
-  cuando se consume). Lo verifica el script.
-- La magnitud de q queda en unidades relativas: sirve para comparar el
-  momento del cambio, no para dar valores en pmol/celula/dia.
+About min-max normalization (x' = (x - min) / range):
+- The shape and sign of delta L are preserved (the range is positive).
+- The D * L term needs the real L. L' is used, assuming that the real minimum
+  of lactate is close to zero (lactate reaches almost 0 in many cultures when
+  consumed). The script checks this.
+- The magnitude of q stays in relative units: it serves to compare the timing
+  of the change, not to give values in pmol/cell/day.
 
-Regla de deteccion con la tasa (paralela a la de concentracion):
-el shift es el inicio del primer intervalo en que q < 0 durante 2 intervalos
-seguidos, despues de que hubo produccion neta (q > 0).
+Detection rule with the rate (parallel to the concentration one):
+the shift is the start of the first interval in which q < 0 for 2 consecutive
+intervals, after there had been net production (q > 0).
 
-Por que no se pone un umbral de magnitud relativo a la mayor produccion
-previa: los primeros dias la VCD es muy baja, asi que q sale inflada (se
-divide entre casi nada). Cualquier umbral "X% de la produccion maxima"
-queda fijado por ese artefacto y elimina shifts reales. Se probo: con 10%
-se perdian 21 de 101 shifts. Por eso el umbral principal es 0 y los umbrales
-de 2% y 5% se reportan solo como sensibilidad.
+Why no magnitude threshold relative to the highest previous production is set:
+in the first days VCD is very low, so q comes out inflated (it is divided by
+almost nothing). Any "X% of maximum production" threshold is set by that
+artefact and removes real shifts. It was tried: with 10%, 21 of 101 shifts were
+lost. That is why the main threshold is 0 and the 2% and 5% thresholds are
+reported only as sensitivity.
 
-Ejecutar:  python analysis/10_tasa_especifica.py
+Run:  python analysis/10_tasa_especifica.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -67,24 +65,24 @@ from lactateshift import regularize, smooth  # noqa: E402
 
 from _comun import TABLAS, VENTANA, cargar  # noqa: E402
 
-DILUCIONES = [0.0, 0.01, 0.02, 0.03, 0.05]  # fraccion del volumen por dia
+DILUCIONES = [0.0, 0.01, 0.02, 0.03, 0.05]  # fraction of volume per day
 N_CONSEC = 2
 UMBRAL_RELATIVO = 0.0
 UMBRALES_SENSIBILIDAD = [0.02, 0.05]
-SUAVIZADO = 3  # misma media movil que la definicion por concentracion
+SUAVIZADO = 3  # same moving average as the concentration definition
 
 
 def tasas(dias, lac, vcd, D):
-    """Tasa especifica de lactato por intervalo de un dia.
+    """Specific lactate rate per one-day interval.
 
-    Devuelve el dia de inicio de cada intervalo y q (unidades relativas).
+    Returns the start day of each interval and q (relative units).
     """
     d, L = regularize(dias, lac)
     _, X = regularize(dias, vcd)
     L = smooth(L, SUAVIZADO)
     dL = np.diff(L)
     L_medio = (L[:-1] + L[1:]) / 2
-    ivcd = (X[:-1] + X[1:]) / 2  # trapecio, intervalo de 1 dia
+    ivcd = (X[:-1] + X[1:]) / 2  # trapezoid, 1-day interval
     with np.errstate(divide="ignore", invalid="ignore"):
         q = (dL + D * L_medio) / ivcd
     q[~np.isfinite(q) | (ivcd <= 0)] = np.nan
@@ -92,11 +90,11 @@ def tasas(dias, lac, vcd, D):
 
 
 def detectar(dias_ini, q, umbral=UMBRAL_RELATIVO):
-    """Primer intervalo con consumo sostenido y no trivial."""
+    """First interval with sustained, non-trivial consumption."""
     for i in range(len(q) - N_CONSEC + 1):
         previo = q[:i]
         if previo.size == 0 or not np.any(previo > 0):
-            continue  # todavia no hubo produccion neta
+            continue  # there has been no net production yet
         ref = np.nanmax(previo)
         tramo = q[i:i + N_CONSEC]
         if np.all(tramo < 0) and np.all(np.abs(tramo) >= umbral * ref):
@@ -108,13 +106,13 @@ def main() -> None:
     raw = cargar("Raw Data")
     et = pd.read_csv(TABLAS / "etiquetas_evento.csv", index_col="cult")
 
-    print("=== Supuestos de la normalizacion ===")
+    print("=== Assumptions of the normalization ===")
     lac_min = raw.groupby("cult")["[Lactate]"].min()
-    print(f"minimo de lactato por cultivo (normalizado): mediana {lac_min.median():.3f}, "
-          f"cultivos que llegan a < 0.01: {(lac_min < 0.01).sum()} de {lac_min.notna().sum()}")
+    print(f"minimum lactate per culture (normalized): median {lac_min.median():.3f}, "
+          f"cultures reaching < 0.01: {(lac_min < 0.01).sum()} of {lac_min.notna().sum()}")
     vcd1 = raw[raw["day"] == 1]["VCD"]
-    print(f"VCD del dia 1 (normalizada): mediana {vcd1.median():.3f}  "
-          "(el desfase de la normalizacion de VCD no cambia el signo de q)")
+    print(f"day-1 VCD (normalized): median {vcd1.median():.3f}  "
+          "(the offset of the VCD normalization does not change the sign of q)")
 
     filas = []
     for cult, g in raw.sort_values("day").groupby("cult"):
@@ -132,10 +130,10 @@ def main() -> None:
         columns={"occurred": "evento_conc", "day": "dia_conc"}))
     res.to_csv(TABLAS / "shift_por_tasa.csv")
 
-    print("\n=== Shift por tasa especifica vs por concentracion (106 cultivos) ===")
-    print(f"por concentracion (regla actual): {int(res['evento_conc'].sum())} con shift")
-    # Las dos columnas de coincidencia comparan contra el dia por CONCENTRACION,
-    # no contra D = 0. La sensibilidad de la etiqueta final a la dilucion esta en el script 11.
+    print("\n=== Shift by specific rate vs by concentration (106 cultures) ===")
+    print(f"by concentration (current rule): {int(res['evento_conc'].sum())} with shift")
+    # The two agreement columns compare against the CONCENTRATION day, not against
+    # D = 0. The sensitivity of the final label to dilution is in script 11.
     resumen = []
     for D in DILUCIONES:
         col = f"dia_q_D{D:.2f}"
@@ -151,14 +149,14 @@ def main() -> None:
             "dif_mediana": float(dif.median()) if len(dif) else np.nan,
             "shift_dentro_dias_1_4": int(dentro.sum()),
         })
-        print(f"\nD = {D:.2f}/dia: {int(res[col].notna().sum())} con shift | "
-              f"dia igual al de concentracion en {int((dif == 0).sum())} de {len(dif)}, "
-              f"a +-1 dia en {int((dif.abs() <= 1).sum())}")
-        print("  diferencia (tasa - concentracion):", dif.value_counts().sort_index().to_dict())
+        print(f"\nD = {D:.2f}/day: {int(res[col].notna().sum())} with shift | "
+              f"same day as concentration in {int((dif == 0).sum())} of {len(dif)}, "
+              f"within ±1 day in {int((dif.abs() <= 1).sum())}")
+        print("  difference (rate - concentration):", dif.value_counts().sort_index().to_dict())
     resumen = pd.DataFrame(resumen)
 
-    # Sensibilidad al umbral de magnitud (ver la nota del docstring)
-    print("\n=== Sensibilidad al umbral de magnitud ===")
+    # Sensitivity to the magnitude threshold (see the note in the docstring)
+    print("\n=== Sensitivity to the magnitude threshold ===")
     sens = []
     for u in UMBRALES_SENSIBILIDAD:
         for D in [0.0, 0.02, 0.05]:
@@ -180,11 +178,11 @@ def main() -> None:
     sens.to_csv(TABLAS / "shift_por_tasa_umbral.csv", index=False)
     print(sens.to_string(index=False))
     resumen.to_csv(TABLAS / "shift_por_tasa_resumen.csv", index=False)
-    print("\n=== Resumen ===")
+    print("\n=== Summary ===")
     print(resumen.to_string(index=False))
-    print("\nLectura: con D = 0 el signo de q es el de la derivada de la concentracion, "
-          "asi que las diferencias vienen del refinamiento del pico. Lo que importa es "
-          "cuanto cambia el dia al suponer mas dilucion.")
+    print("\nReading: with D = 0 the sign of q is that of the derivative of concentration, "
+          "so the differences come from the peak refinement. What matters is "
+          "how much the day changes when more dilution is assumed.")
 
 
 if __name__ == "__main__":

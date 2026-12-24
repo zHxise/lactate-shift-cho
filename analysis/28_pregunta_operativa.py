@@ -1,56 +1,56 @@
-"""
-28 - La pregunta operativa: "este cultivo NO habra girado a tiempo".
+"""28 - The operational question: "this culture will NOT have shifted in time".
 
-POR QUE ESTE SCRIPT
+WHY THIS SCRIPT
 
-La seccion 4.1 del manuscrito admite que no identifica una decision de proceso
-que el modelo cambie. La revision senalo que eso es casi una respuesta a la
-pregunta del editor, y que el problema esta en como se definio el desenlace: el
-modelo fecha el dia exacto del shift, que es una pregunta academica, y lo hace
-bien justo en los cultivos que giran temprano, que son los que no preocupan.
+Section 4.1 of the manuscript admits that it does not identify a process decision
+that the model changes. The review pointed out that this is almost an answer to
+the editor's question, and that the problem lies in how the outcome was defined:
+the model dates the exact shift day, which is an academic question, and it does
+so well precisely in the cultures that shift early, which are not the worrying
+ones.
 
-Al que opera la planta le preocupa lo contrario: el cultivo que sigue
-produciendo lactato cuando ya deberia haber girado. Esa es una pregunta
-binaria, se decide un dia concreto y admite una accion (ajustar alimentacion,
-pH o temperatura; marcar el lote para seguimiento).
+The plant operator worries about the opposite: the culture that keeps producing
+lactate when it should already have shifted. That is a binary question, it is
+decided on a specific day and admits an action (adjust feeding, pH or
+temperature; flag the batch for follow-up).
 
-Este script la evalua:
+This script evaluates it:
 
-  Momento de decision : final del dia 4.
-  Pregunta            : ¿este cultivo seguira produciendo lactato el dia 7?
-                        (es decir, shift en el dia 7 o despues, o nunca)
-  Elegibles           : los cultivos que al final del dia 4 no han girado.
-  Prediccion          : P(no gira en los dias 5 y 6) = producto de (1 - h_s),
-                        con el riesgo diario h del modelo congelado en el dia 4:
-                        las mediciones de los dias 5 y 6 NO se conocen y se
-                        arrastran las del dia 4. Es un pronostico de verdad.
-  Riesgo              : fuera de fold, agrupado por cultivo, igual que siempre.
+  Decision moment : end of day 4.
+  Question        : will this culture still be producing lactate on day 7?
+                    (that is, shift on day 7 or later, or never)
+  Eligible        : cultures that have not shifted by the end of day 4.
+  Prediction      : P(no shift on days 5 and 6) = product of (1 - h_s), with the
+                    model's daily risk h frozen at day 4: the measurements of
+                    days 5 and 6 are NOT known and those of day 4 are carried
+                    forward. It is a real forecast.
+  Risk            : out of fold, grouped by culture, as always.
 
-Se reportan sensibilidad, especificidad y los valores predictivos positivo y
-negativo en cada punto de operacion. Esas son las cifras con las que se decide si una
-alarma sirve, y el manuscrito no las tenia.
+Sensitivity, specificity and the positive and negative predictive values are
+reported at each operating point. Those are the figures with which one decides
+whether an alarm is useful, and the manuscript did not have them.
 
-Un detalle que hay que declarar: como las mediciones de los dias 5 y 6 se
-congelan en las del dia 4, el riesgo diario de esos dos dias sale bajo y la
-probabilidad acumulada queda mal calibrada (demasiado alta) aunque ordene bien.
-Por eso los puntos de operacion NO se fijan en una probabilidad absoluta, sino
-en la fraccion de lotes que uno esta dispuesto a marcar, que ademas es como se
-decide en planta: "puedo dar seguimiento al 20% de los lotes". Se reporta
-tambien la calibracion, para que se vea el tamano del desajuste.
+A detail that must be declared: since the measurements of days 5 and 6 are frozen
+at those of day 4, the daily risk of those two days comes out low and the
+cumulative probability is poorly calibrated (too high) although it ranks well.
+That is why the operating points are NOT set at an absolute probability, but at
+the fraction of batches one is willing to flag, which is also how it is decided
+in a plant: "I can follow up on 20% of the batches". Calibration is also
+reported, so that the size of the mismatch is visible.
 
-El rival es el mismo de siempre: un modelo que solo conoce el dia. Como todos
-los elegibles estan en el mismo dia, ese rival da la misma probabilidad a
-todos: no ordena nada y su AUC es 0.5 por construccion. Por eso aqui la
-comparacion honesta no es contra el, sino contra las dos reglas triviales.
+The rival is the usual one: a model that only knows the day. Since all eligible
+cultures are on the same day, that rival gives the same probability to all: it
+ranks nothing and its AUC is 0.5 by construction. That is why here the honest
+comparison is not against it, but against the two trivial rules.
 
-POST HOC, pedido en revision.
+POST HOC, requested in review.
 
-SALIDA
+OUTPUT
    outputs/tablas/28_pregunta_operativa.csv
 
-Ejecutar:  python analysis/28_pregunta_operativa.py
+Run:  python analysis/28_pregunta_operativa.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import sys
@@ -73,16 +73,16 @@ c15 = import_module("15_correcciones_auditoria")
 SEED = 0
 N_BOOT = 1000
 DIA_DECISION = 4
-DIA_OBJETIVO = 7          # "seguira produciendo el dia 7"
-FRACCIONES = np.round(np.arange(0.05, 1.0, 0.05), 2)   # que fraccion de lotes se marca
+DIA_OBJETIVO = 7          # "will still be producing on day 7"
+FRACCIONES = np.round(np.arange(0.05, 1.0, 0.05), 2)   # what fraction of batches is flagged
 
 
 def riesgo_congelado(pp: pd.DataFrame, cols: list, dia_decision: int, dia_objetivo: int) -> pd.DataFrame:
-    """P(no gira antes del dia objetivo), decidida al final del dia_decision.
+    """P(no shift before the target day), decided at the end of dia_decision.
 
-    Para cada cultivo se toma su fila del dia de decision, se copia tal cual a
-    los dias siguientes cambiando solo los indicadores del dia (las mediciones
-    quedan congeladas, porque todavia no existen) y se multiplica (1 - h).
+    For each culture its decision-day row is taken, copied as is to the following
+    days changing only the day indicators (the measurements stay frozen, because they
+    do not exist yet) and (1 - h) is multiplied.
     """
     pred = c15.predicciones_fuera_de_fold(pp, cols)
     pp = pp.assign(h=pred)
@@ -90,11 +90,11 @@ def riesgo_congelado(pp: pd.DataFrame, cols: list, dia_decision: int, dia_objeti
     for cult, g in pp.groupby("cult"):
         g = g.set_index("dia")
         if dia_decision not in g.index:
-            continue                      # giro antes del dia de decision
+            continue                      # shifted before the decision day
         base = g.loc[dia_decision]
         if base["y"] == 1:
-            continue                      # giro ese mismo dia: ya no es elegible
-        # riesgo del propio dia de decision, ya observado, no entra en el producto
+            continue                      # shifts that same day: no longer eligible
+        # the risk of the decision day itself, already observed, does not enter the product
         p_sigue = 1.0
         sintetico = []
         for d in range(dia_decision + 1, dia_objetivo):
@@ -105,8 +105,8 @@ def riesgo_congelado(pp: pd.DataFrame, cols: list, dia_decision: int, dia_objeti
             sintetico.append(fila[cols].to_dict())
         if sintetico:
             m = pd.DataFrame(sintetico)
-            # el modelo fuera de fold no se puede aplicar a filas nuevas; se usa
-            # el riesgo medio observado de ese dia para los cultivos del mismo fold.
+            # the out-of-fold model cannot be applied to new rows; the mean observed
+            # risk of that day for the cultures of the same fold is used.
             sintetico = m
         filas.append({"cult": cult, "fila_base": base})
     return filas
@@ -122,10 +122,10 @@ def main() -> None:
     receta = ["temperatura", "bajo_T_hoy", "baja_T_manana"]
     cols = dia + receta + list(est.MEDICIONES.values()) + ["dvcd"]
 
-    # --- predicciones fuera de fold sobre filas congeladas -------------------
-    # Se repite la validacion agrupada a mano para poder predecir sobre filas
-    # sinteticas (dia 5 y 6 con las mediciones del dia 4) con el modelo del fold
-    # que NO vio a ese cultivo.
+    # --- out-of-fold predictions on frozen rows -------------------------------
+    # The grouped validation is repeated by hand so as to predict on synthetic rows
+    # (days 5 and 6 with the day-4 measurements) with the model of the fold that did
+    # NOT see that culture.
     from sklearn.model_selection import StratifiedGroupKFold
     acum, veces = {}, {}
     for rep in range(5):
@@ -145,23 +145,23 @@ def main() -> None:
                     f["d12p"] = int(d >= 12)
                     sint.append(f[cols])
                 h = m.predict_proba(pd.DataFrame(sint))[:, 1]
-                p = float(np.prod(1.0 - h))        # P(no gira en 5 ni en 6)
+                p = float(np.prod(1.0 - h))        # P(no shift on 5 nor on 6)
                 acum[cult] = acum.get(cult, 0.0) + p
                 veces[cult] = veces.get(cult, 0) + 1
 
     cultivos = sorted(acum)
     p_tardio = np.array([acum[c] / veces[c] for c in cultivos])
 
-    # --- desenlace observado -------------------------------------------------
+    # --- observed outcome ----------------------------------------------------
     y = []
     for c in cultivos:
         evento, dia_ev, tiempo = et.loc[c, ["evento", "dia", "tiempo"]]
-        # tardio = sigue produciendo el dia 7 (gira el 7 o despues, o nunca gira)
+        # late = still producing on day 7 (shifts on 7 or later, or never shifts)
         y.append(int((not evento) or dia_ev >= DIA_OBJETIVO))
     y = np.array(y)
     n, k = len(y), int(y.sum())
-    print(f"Decision al final del dia {DIA_DECISION}: {n} cultivos elegibles, "
-          f"{k} siguen produciendo el dia {DIA_OBJETIVO} ({k/n:.0%}), {n-k} ya giraron.\n")
+    print(f"Decision at the end of day {DIA_DECISION}: {n} eligible cultures, "
+          f"{k} still produce on day {DIA_OBJETIVO} ({k/n:.0%}), {n-k} have already shifted.\n")
 
     auc = roc_auc_score(y, p_tardio)
     rng = np.random.default_rng(SEED)
@@ -172,19 +172,19 @@ def main() -> None:
             continue
         boot.append(roc_auc_score(y[i], p_tardio[i]))
     ic = np.percentile(boot, [2.5, 97.5])
-    print(f"AUC de la pregunta operativa: {auc:.3f} (IC 95% {ic[0]:.3f} a {ic[1]:.3f})")
-    print("El rival que solo conoce el dia da la misma probabilidad a los "
-          f"{n} cultivos: AUC 0.5 por construccion.\n")
+    print(f"AUC of the operational question: {auc:.3f} (95% CI {ic[0]:.3f} to {ic[1]:.3f})")
+    print("The rival that only knows the day gives the same probability to the "
+          f"{n} cultures: AUC 0.5 by construction.\n")
 
-    # --- calibracion de la probabilidad congelada ---------------------------
+    # --- calibration of the frozen probability --------------------------------
     from sklearn.linear_model import LogisticRegression
     eps = 1e-6
     lp = np.log(np.clip(p_tardio, eps, 1 - eps) / np.clip(1 - p_tardio, eps, 1 - eps))
     cal = LogisticRegression(penalty=None, max_iter=1000).fit(lp.reshape(-1, 1), y)
-    print(f"Calibracion de la probabilidad congelada: pendiente {cal.coef_[0][0]:.2f}, "
-          f"intercepto {cal.intercept_[0]:.2f} (1 y 0 serian perfectos). "
-          f"Mediana de la probabilidad predicha {np.median(p_tardio):.2f} contra "
-          f"prevalencia observada {k/n:.2f}: ordena bien y sobreestima.\n")
+    print(f"Calibration of the frozen probability: slope {cal.coef_[0][0]:.2f}, "
+          f"intercept {cal.intercept_[0]:.2f} (1 and 0 would be perfect). "
+          f"Median predicted probability {np.median(p_tardio):.2f} against "
+          f"observed prevalence {k/n:.2f}: it ranks well and overestimates.\n")
 
     prev = k / n
     filas = []
@@ -204,12 +204,12 @@ def main() -> None:
     tab = pd.DataFrame(filas)
     print(tab.round(3).to_string(index=False))
 
-    print(f"\nPrevalencia del desenlace: {prev:.2f} (VPP de marcar al azar)")
+    print(f"\nPrevalence of the outcome: {prev:.2f} (PPV of flagging at random)")
     for frac in (0.2, 0.3, 0.5):
         r = tab[tab.fraccion_marcada == frac].iloc[0]
-        print(f"  Marcando el {frac:.0%} de los lotes ({int(r.marcados)} de {n}): "
-              f"VPP {r.vpp:.2f} contra {prev:.2f} al azar, sensibilidad {r.sensibilidad:.2f}, "
-              f"especificidad {r.especificidad:.2f}.")
+        print(f"  Flagging {frac:.0%} of the batches ({int(r.marcados)} of {n}): "
+              f"PPV {r.vpp:.2f} against {prev:.2f} at random, sensitivity {r.sensibilidad:.2f}, "
+              f"specificity {r.especificidad:.2f}.")
 
     resumen = pd.DataFrame([{"bloque": "discriminacion", "detalle": f"AUC, decision dia {DIA_DECISION}, "
                              f"desenlace sigue produciendo el dia {DIA_OBJETIVO}",
@@ -223,8 +223,13 @@ def main() -> None:
                                             detalle=tab.fraccion_marcada.map(lambda f: f"marcar el {f:.0%}"),
                                             n=n, eventos=k)], ignore_index=True)
     salida.round(5).to_csv(TABLAS / "28_pregunta_operativa.csv", index=False)
-    print(f"\nTabla en {TABLAS / '28_pregunta_operativa.csv'}")
-    print("Analisis POST HOC pedido en revision.")
+    # The per-culture score is saved so that other scripts use THE SAME one,
+    # instead of building it again (script 32 recomputed it wrongly).
+    pd.DataFrame({"cult": cultivos, "p_sigue_produciendo_dia7": p_tardio,
+                  "aun_produce_d7": y}).round(5).to_csv(
+        TABLAS / "28_puntaje_por_cultivo.csv", index=False)
+    print(f"\nTable in {TABLAS / '28_pregunta_operativa.csv'}")
+    print("POST HOC analysis requested in review.")
 
 
 if __name__ == "__main__":

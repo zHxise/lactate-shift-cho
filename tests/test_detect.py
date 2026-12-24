@@ -1,6 +1,6 @@
-"""Tests del detector con series de respuesta conocida (no usan el dataset).
+"""Tests of the detector with series of known answer (they do not use the dataset).
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import numpy as np
@@ -22,21 +22,22 @@ class TestCasosBasicos:
         r = detect_shift(range(1, 11), np.linspace(0.1, 1.0, 10))
         assert not r.occurred
         assert r.day is None
-        assert r.time == 10.0  # censurado al ultimo dia
+        assert r.time == 10.0  # censored at the last day
 
     def test_serie_plana(self):
         r = detect_shift(range(1, 11), [0.5] * 10)
         assert not r.occurred
 
     def test_bache_superficial_no_cuenta(self):
-        # baja dos dias sin llegar al umbral y se recupera: no es shift
+        # falls for two days without reaching the threshold and recovers: not a shift
         v = [1, 2, 3, 4, 3.8, 3.6, 5, 6, 7, 8]
         r = detect_shift(range(1, 11), v, drop_threshold=0.30)
         assert not r.occurred
 
     def test_caida_profunda_con_rebote_SI_cuenta(self):
-        """Una caida que alcanza el umbral y luego se revierte cuenta como
-        shift (la regla no distingue cambio permanente de transitorio)."""
+        """A drop that reaches the threshold and later reverses counts as a shift (the
+        rule does not distinguish a permanent change from a transient one).
+        """
         v = [1, 2, 3, 4, 5, 6, 7, 10, 7, 5, 4, 3, 12, 13]
         assert detect_shift(range(1, 15), v).occurred
 
@@ -47,19 +48,19 @@ class TestCasosBasicos:
 
 
 class TestRebote:
-    """Shift seguido de rebote tardio por encima del pico inicial."""
+    """Shift followed by a late rebound above the initial peak."""
 
     def test_shift_con_rebote_tardio_se_detecta(self):
         df = make_culture(shift_day=6, duration=16, rebound_day=11, noise=0.0)
         r = detect_shift(df["day"], df["lactate"])
-        assert r.occurred, "un shift seguido de rebote sigue siendo un shift"
+        assert r.occurred, "a shift followed by a rebound is still a shift"
         assert abs(r.day - 6) <= 1
 
     def test_el_maximo_global_queda_despues_del_shift(self):
         df = make_culture(shift_day=6, duration=16, rebound_day=11, noise=0.0)
         dia_max_global = df.loc[df["lactate"].idxmax(), "day"]
         r = detect_shift(df["day"], df["lactate"])
-        assert dia_max_global > r.day, "el rebote supera el pico inicial"
+        assert dia_max_global > r.day, "the rebound exceeds the initial peak"
 
 
 class TestDatosImperfectos:
@@ -69,7 +70,7 @@ class TestDatosImperfectos:
         assert r.occurred and abs(r.day - 7) <= 1
 
     def test_el_muestreo_esparso_degrada_la_precision_del_dia(self):
-        """Con 30% de dias faltantes el error en el dia puede llegar a 2."""
+        """With 30% of days missing the error in the day can reach 2."""
         errores = {}
         for frac in (0.0, 0.3):
             errs = []
@@ -107,14 +108,14 @@ class TestDatosImperfectos:
 class TestFiltrosOpcionales:
 
     def test_min_peak_descarta_oscilaciones_cerca_de_cero(self):
-        # caida relativa del 87% sobre una serie de amplitud despreciable
+        # 87% relative drop on a series of negligible amplitude
         v = [0.001, 0.002, 0.003, 0.002, 0.001, 0.0005, 0.0004, 0.0004, 0.0004]
         assert detect_shift(range(1, 10), v).occurred
         assert not detect_shift(range(1, 10), v, min_peak=0.01).occurred
 
 
 class TestPropiedadMaximoLocal:
-    """El punto detectado es un maximo local de la serie suavizada."""
+    """The detected point is a local maximum of the smoothed series."""
 
     def test_en_series_aleatorias(self):
         rng = np.random.default_rng(0)
@@ -131,7 +132,7 @@ class TestPropiedadMaximoLocal:
                         s = smooth(v, w)
                         i = int(r.day) - 1
                         assert i == 0 or s[i] >= s[i - 1]
-        assert eventos > 100, "la prueba debe cubrir suficientes eventos"
+        assert eventos > 100, "the test must cover enough events"
 
     def test_meseta_se_detecta_en_su_ultimo_punto(self):
         v = [1.0, 3.0, 3.0, 3.0, 2.0, 1.0, 0.5, 0.4]
@@ -186,7 +187,7 @@ class TestParametros:
 
 
 class TestRefinamientoDelPico:
-    """refine_peak corrige el desplazamiento del dia causado por el suavizado."""
+    """refine_peak corrects the day offset caused by smoothing."""
 
     def test_refinamiento_reduce_el_sesgo(self):
         series, verdad = make_synthetic_cultures(40, seed=2)
@@ -197,11 +198,11 @@ class TestRefinamientoDelPico:
             c = r.join(verdad)
             det = c[c["occurred"] & c["shift_day_real"].notna()]
             errores[refine] = (det["day"] - det["shift_day_real"]).mean()
-        assert errores[False] < -0.5, "sin refinamiento el sesgo deberia ser notorio"
-        assert abs(errores[True]) < 0.3, "con refinamiento el sesgo casi desaparece"
+        assert errores[False] < -0.5, "without refinement the bias should be noticeable"
+        assert abs(errores[True]) < 0.3, "with refinement the bias almost disappears"
 
     def test_refinamiento_corrige_tambien_hacia_adelante(self):
-        """Pico brusco y caida lenta: sin refinar da dia 8, con refinar dia 7."""
+        """Sharp peak and slow drop: without refinement day 8, with refinement day 7."""
         v = [1, 2, 3, 4, 5, 6, 10, 9.5, 9, 8.5, 8, 7.5, 7, 6, 5]
         sin = detect_shift(range(1, 16), v, refine_peak=False)
         con = detect_shift(range(1, 16), v, refine_peak=True)

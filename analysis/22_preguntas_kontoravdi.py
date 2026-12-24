@@ -1,41 +1,40 @@
-"""
-22 - Respuesta a las preguntas de la Dra. Kontoravdi (correo del 13 oct 2026).
+"""22 - Answer to Dr. Kontoravdi's questions (e-mail of 13 Oct 2026).
 
-El proyecto esta congelado; estos tres analisis son una excepcion porque los
-pide ella o porque responden directamente a sus preguntas. Los criterios de
-exito se fijaron ANTES de correr el script (ver notas del proyecto):
+The project is frozen; these three analyses are an exception because Dr.
+Kontoravdi asks for them or because they answer those questions directly. The
+success criteria were fixed BEFORE running the script (see project notes):
 
-A. ANTICIPACION DE 2 DIAS
-   Mismo modelo de riesgo diario que el script 15 (QC de gases, RobustScaler,
-   L2 C = 1, validacion agrupada por cultivo 5 x 5, bootstrap de cultivos),
-   pero con las mediciones hasta el dia t-1 (adelanto = 2 en el script 12).
-   La receta de temperatura se sigue conociendo porque estaba programada.
-   Exito: el IC 95% de la mejora sobre el modelo de solo el dia no incluye 0.
-   Se agrega un modelo reducido (dia + receta + VCD y su cambio) para ver si
-   casi toda la senal viene del crecimiento (descriptivo, sin criterio).
+A. 2-DAY ANTICIPATION
+   Same daily risk model as script 15 (gas QC, RobustScaler, L2 C = 1,
+   validation grouped by culture 5 x 5, bootstrap of cultures), but with the
+   measurements up to day t-1 (lead = 2 in script 12). The temperature recipe is
+   still known because it was scheduled.
+   Success: the 95% CI of the improvement over the day-only model does not
+   include 0. A reduced model is added (day + recipe + VCD and its change) to see
+   whether almost all the signal comes from growth (descriptive, no criterion).
 
-B. DEJANDO FUERA UN GRUPO DE VOLUMEN
-   Se entrena con todos los cultivos menos los de un grupo grande (>= 15
-   cultivos) y se evalua en ese grupo. Los grupos chicos siempre entrenan.
-   Se compara contra el modelo de solo el dia entrenado igual.
-   Exito: el modelo completo le gana al de solo el dia en al menos 2 de 3
-   grupos (diferencia de AUC > 0; se reporta el IC por bootstrap de los
-   cultivos del grupo evaluado).
+B. LEAVING OUT A VOLUME GROUP
+   Training is with all cultures except those of a large group (>= 15 cultures)
+   and evaluation is on that group. Small groups always train. It is compared
+   against the day-only model trained the same way.
+   Success: the full model beats the day-only one in at least 2 of 3 groups (AUC
+   difference > 0; the CI by bootstrap of the cultures of the evaluated group is
+   reported).
 
-C. PCA DE LOS CULTIVOS (descriptivo, sin prueba de hipotesis)
-   Una fila por cultivo: trayectorias de los dias 1 a 9 (el ultimo dia que
-   tienen todos los cultivos) de VCD, glucosa, glutamina, glutamato, amonio,
-   pH, pCO2, pO2, osmolalidad y lactato. Huecos dentro del cultivo por
-   interpolacion lineal y, si siguen, mediana de la columna; luego
-   estandarizacion. Se colorea por cambio de temperatura, grupo de volumen y
-   dia del shift, y se repite dentro del grupo que tiene cultivos con y sin
-   cambio de temperatura (para separar algo de temperatura y proceso).
-   Se reporta la varianza explicada y que fraccion de la varianza de PC1 y
-   PC2 se asocia al grupo y al cambio de temperatura (eta cuadrada).
+C. PCA OF THE CULTURES (descriptive, no hypothesis test)
+   One row per culture: trajectories of days 1 to 9 (the last day all cultures
+   have) of VCD, glucose, glutamine, glutamate, ammonium, pH, pCO2, pO2,
+   osmolality and lactate. Gaps within the culture by linear interpolation and,
+   if they remain, the column median; then standardization. It is coloured by
+   temperature change, volume group and shift day, and repeated within the group
+   that has cultures with and without temperature change (to separate something
+   of temperature from process).
+   The explained variance is reported, and what fraction of the variance of PC1
+   and PC2 is associated with group and temperature change (eta squared).
 
-Ejecutar:  python analysis/22_preguntas_kontoravdi.py
+Run:  python analysis/22_preguntas_kontoravdi.py
 
-Desarrollado por Arturo Rodriguez.
+Developed by Arturo Rodriguez.
 """
 
 import warnings
@@ -94,7 +93,7 @@ def grupo_fuera(raw_l, et, n_boot=c15.N_BOOT_AUC):
     filas = []
     for g in grandes:
         tr, te = pp[pp["grupo"] != g], pp[pp["grupo"] == g].copy()
-        # columnas constantes en el grupo evaluado no estorban: el modelo se ajusta con el resto
+        # constant columns in the evaluated group do no harm: the model is fitted with the rest
         p0 = c15.modelo_robusto().fit(tr[DIA], tr["y"]).predict_proba(te[DIA])[:, 1]
         p3 = c15.modelo_robusto().fit(tr[M3], tr["y"]).predict_proba(te[M3])[:, 1]
         y = te["y"].to_numpy()
@@ -134,7 +133,7 @@ def matriz_pca(raw_l, cultivos):
 
 
 def eta2(valores, etiquetas):
-    """Fraccion de la varianza de un componente que se explica por una variable categorica."""
+    """Fraction of the variance of a component explained by a categorical variable."""
     df = pd.DataFrame({"v": valores, "e": etiquetas})
     total = ((df["v"] - df["v"].mean()) ** 2).sum()
     entre = df.groupby("e")["v"].apply(lambda s: len(s) * (s.mean() - df["v"].mean()) ** 2).sum()
@@ -151,14 +150,14 @@ def pca(raw_l, et):
     modelo = PCA(n_components=5).fit(Z)
     S = pd.DataFrame(modelo.transform(Z)[:, :2], index=X.index, columns=["PC1", "PC2"]).join(info)
     cargas = pd.DataFrame(modelo.components_[:2].T, index=X.columns, columns=["PC1", "PC2"])
-    # carga promedio por variable (suma sobre dias) para leer que significa cada eje
+    # average loading per variable (sum over days) to read what each axis means
     cargas_var = cargas.groupby(cargas.index.str.rsplit("_d", n=1).str[0]).mean()
     resumen = {"faltantes_rellenados": faltantes,
                **{f"var_explicada_PC{i + 1}": v for i, v in enumerate(modelo.explained_variance_ratio_)}}
     for pc in ("PC1", "PC2"):
         resumen[f"eta2_{pc}_grupo"] = eta2(S[pc], S["grupo"])
         resumen[f"eta2_{pc}_tshift"] = eta2(S[pc], S["tshift"])
-    # dentro del grupo con cultivos con y sin cambio de temperatura (>= 5 de cada uno)
+    # within the group with cultures with and without temperature change (>= 5 of each)
     mixto = [g for g, s in S.groupby("grupo") if (s["tshift"] == 1).sum() >= 5 and (s["tshift"] == 0).sum() >= 5]
     dentro = None
     if mixto:
@@ -188,7 +187,7 @@ def figura_pca(S, dentro, resumen):
         s = S[S["tshift"] == val]
         ax[0].scatter(s["PC1"], s["PC2"], s=18, color=col, label=f"{lab} (n={len(s)})", edgecolor="white", lw=0.5)
     ax[0].set_title("A · by temperature shift", loc="left")
-    # grupos ordenados por volumen (de menor a mayor), igual que en la tabla de "grupo fuera"
+    # groups ordered by volume (smallest to largest), as in the "group left out" table
     conteo = S["grupo"].value_counts()
     grandes = sorted(g for g, n in conteo.items() if n >= 15)
     nombres = ["lowest volume", "intermediate volume", "highest volume"]
@@ -233,23 +232,23 @@ def main() -> None:
     raw_l, _ = c15.qc_gases(raw)
     et = pd.read_csv(TABLAS / "etiquetas_evento_tasa.csv", index_col="cult")
 
-    print("=== A. Anticipacion de 1 y 2 dias ===")
+    print("=== A. 1 and 2 day anticipation ===")
     a, a_dia = anticipacion(raw_l, et)
     print(a.round(3).to_string(index=False))
     print(a_dia.round(3).to_string(index=False))
     a.round(4).to_csv(TABLAS / "kontoravdi_anticipacion.csv", index=False)
     a_dia.round(3).to_csv(TABLAS / "kontoravdi_anticipacion_por_dia.csv", index=False)
 
-    print("\n=== B. Dejando fuera un grupo de volumen ===")
+    print("\n=== B. Leaving out a volume group ===")
     b = grupo_fuera(raw_l, et)
     print(b.round(3).to_string(index=False))
-    print("criterio (gana en >= 2 de 3):", int((b["mejora"] > 0).sum()), "de", len(b))
+    print("criterion (wins in >= 2 of 3):", int((b["mejora"] > 0).sum()), "of", len(b))
     b.round(4).to_csv(TABLAS / "kontoravdi_grupo_fuera.csv", index=False)
 
     print("\n=== C. PCA ===")
     S, cargas, resumen, dentro = pca(raw_l, et)
     print(resumen.apply(lambda v: round(float(v), 3) if isinstance(v, (int, float, np.floating, np.integer)) else v).to_string())
-    print("cargas promedio por variable:")
+    print("average loadings per variable:")
     print(cargas.round(3).sort_values("PC1").to_string())
     figura_pca(S, dentro, resumen)
     resumen.to_frame("valor").to_csv(TABLAS / "kontoravdi_pca_resumen.csv")

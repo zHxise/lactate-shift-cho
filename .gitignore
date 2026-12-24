@@ -26,9 +26,9 @@ outputs/figuras/*
 examples/*_shift.csv
 examples/*_figuras/
 
-# fuentes de la validacion externa (PDF de articulos con copyright)
+# sources of the external validation (copyrighted paper PDFs)
 validacion_externa/fuentes/*
-!validacion_externa/fuentes/LEEME.txt
+!validacion_externa/fuentes/README.txt
 
-# Predicciones por cultivo-dia de AZ: derivadas del suplemento de Elsevier; no se distribuyen
+# AZ per culture-day predictions: derived from the Elsevier supplement; not distributed
 validacion_externa/predicciones_referencias_az.csv
