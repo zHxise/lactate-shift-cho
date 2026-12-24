@@ -1,8 +1,8 @@
-"""22 - Answer to Dr. Kontoravdi's questions (e-mail of 13 Oct 2026).
+"""22 - Three open questions about the risk model.
 
-The project is frozen; these three analyses are an exception because Dr.
-Kontoravdi asks for them or because they answer those questions directly. The
-success criteria were fixed BEFORE running the script (see project notes):
+The project is frozen; these three analyses are an exception because they answer
+questions that were left open about the model. The success criteria were fixed
+BEFORE running the script (see project notes):
 
 A. 2-DAY ANTICIPATION
    Same daily risk model as script 15 (gas QC, RobustScaler, L2 C = 1,
@@ -32,7 +32,7 @@ C. PCA OF THE CULTURES (descriptive, no hypothesis test)
    The explained variance is reported, and what fraction of the variance of PC1
    and PC2 is associated with group and temperature change (eta squared).
 
-Run:  python analysis/22_preguntas_kontoravdi.py
+Run:  python analysis/22_preguntas_abiertas.py
 
 Developed by Arturo Rodriguez.
 """
@@ -236,14 +236,14 @@ def main() -> None:
     a, a_dia = anticipacion(raw_l, et)
     print(a.round(3).to_string(index=False))
     print(a_dia.round(3).to_string(index=False))
-    a.round(4).to_csv(TABLAS / "kontoravdi_anticipacion.csv", index=False)
-    a_dia.round(3).to_csv(TABLAS / "kontoravdi_anticipacion_por_dia.csv", index=False)
+    a.round(4).to_csv(TABLAS / "22_anticipacion.csv", index=False)
+    a_dia.round(3).to_csv(TABLAS / "22_anticipacion_por_dia.csv", index=False)
 
     print("\n=== B. Leaving out a volume group ===")
     b = grupo_fuera(raw_l, et)
     print(b.round(3).to_string(index=False))
     print("criterion (wins in >= 2 of 3):", int((b["mejora"] > 0).sum()), "of", len(b))
-    b.round(4).to_csv(TABLAS / "kontoravdi_grupo_fuera.csv", index=False)
+    b.round(4).to_csv(TABLAS / "22_grupo_fuera.csv", index=False)
 
     print("\n=== C. PCA ===")
     S, cargas, resumen, dentro = pca(raw_l, et)
@@ -251,9 +251,9 @@ def main() -> None:
     print("average loadings per variable:")
     print(cargas.round(3).sort_values("PC1").to_string())
     figura_pca(S, dentro, resumen)
-    resumen.to_frame("valor").to_csv(TABLAS / "kontoravdi_pca_resumen.csv")
-    cargas.round(4).to_csv(TABLAS / "kontoravdi_pca_cargas.csv")
-    S.round(4).to_csv(TABLAS / "kontoravdi_pca_puntajes.csv")
+    resumen.to_frame("valor").to_csv(TABLAS / "22_pca_resumen.csv")
+    cargas.round(4).to_csv(TABLAS / "22_pca_cargas.csv")
+    S.round(4).to_csv(TABLAS / "22_pca_puntajes.csv")
 
 
 if __name__ == "__main__":

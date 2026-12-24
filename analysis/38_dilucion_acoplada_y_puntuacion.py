@@ -40,6 +40,10 @@ OUTPUT
    outputs/tablas/38_dilucion_acoplada.csv
    outputs/tablas/38_puntuacion_operativa.csv
 
+NOTE. The figures quoted in this header are those that motivated the script,
+computed with scikit-learn 1.7.2. The current ones (1.9.1) are in the output
+tables and in the README.
+
 Run:  python analysis/38_dilucion_acoplada_y_puntuacion.py
 
 Developed by Arturo Rodriguez.

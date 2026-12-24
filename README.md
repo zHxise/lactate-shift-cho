@@ -25,7 +25,7 @@ also with pH and pCO2. A daily risk model with no lactate variables anticipates
 early shifts well and late ones poorly. Using that risk as the switch of a
 lactate kinetic model improves the profile and gives a 2-day forecast better
 than a simple reference. A kinetic model with no switch, in which lactate itself
-slows its production (the form used by Kontoravdi's group), describes the profile
+slows its production (the form of Kotidis et al. 2019), describes the profile
 equally well. All of these are associations in normalized data, with the
 limitations detailed below.
 
@@ -524,7 +524,7 @@ training cultures only (first order competes in the same grid):
   interpret F.
 
 **An internal trigger: the form of Kotidis et al. (2019, doi:10.1002/bit.26960)
-(script 21).** In the kinetics of Kontoravdi's group there is no external switch:
+(script 21).** In the kinetics of Kotidis et al. (2019) there is no external switch:
 lactate itself slows growth-linked production, (1 − L/Lacmax1), and above Lacmax2
 activates consumption. In our balance, the consumption term of that form is that of
 model 1; what is new is one parameter, c, which measures how much lactate slows
@@ -577,7 +577,7 @@ was circular (now the consumption floor is chosen in training) and that the
 trajectory-mixing test could not discriminate. All of this is corrected above.
 Neither found label leakage.
 
-## Analyses added later (scripts 23 to 38)
+## Analyses added later (scripts 23 to 42)
 
 These analyses were run AFTER the project was frozen, at the request of a review.
 They were in no prior protocol, so they are post hoc and are reported as such in
@@ -590,11 +590,11 @@ the manuscript and in Supplementary Material S1.
 - `25_metricas_evento.py`: calibration, decision curve, discrete-time C-index and
   the model's 24 coefficients.
 - `26_rival_receta.py`: the rival of Zalai et al. (2015), day + distance to the
-  scheduled temperature change. AUC 0.745 from day 4.
+  scheduled temperature change. AUC 0.760 from day 4.
 - `27_parsimonia_y_rivales.py`: the parsimony ladder, the within-day AUC and the
   pH-only rival. With 4 variables the 23-variable model is matched.
 - `28_pregunta_operativa.py`: at the end of day 4, which cultures will still be
-  producing lactate on day 7. AUC 0.828, PPV 0.667 flagging 30%.
+  producing lactate on day 7. AUC 0.833, PPV 0.667 flagging 30%.
 - `29_parametros_cineticos.py`: parameters of the switch model, their
   identifiability and the bound of the brake constant in g/L.
 - `30_rivales_operativos.py`: the rivals the operator already has for that same
@@ -645,8 +645,8 @@ in low-signal data. That is why this metric also serves as a METER of the bias.
 The stratification bias is NOT a constant: it ranges from 0.000 to 0.128 and grows
 the less culture-specific information the entry carries. The parameter-free rule of
 Ben Yahia et al. (2017) has zero bias by construction, because it fits nothing that
-can be left out, and even so reaches 0.623 within day, above three of the fitted
-signals.
+can be left out, and even so reaches 0.623 within day, above five of the six
+fitted signals.
 
 These are not those authors' implementations. None of those groups published code
 that runs on this set, and their inputs are not all here: there is no feeding
@@ -677,18 +677,18 @@ training folds only:
 | Version | AUC day >= 4 | Within-day AUC | Parameters |
 |---|---|---|---|
 | Lactate against time (mislabelled) | 0.622 | 0.623 | 0 |
-| Their real form, breakpoints in mu, with centred differences (they look one day ahead; withdrawn, figures computed with the old splitter) | 0.715 | 0.646 | 6 |
+| Their real form, breakpoints in mu, with centred differences (they look one day ahead; for comparison only) | 0.735 | 0.640 | 6 |
 | Their real form, breakpoints in mu, using only data up to the day (the one reported) | 0.612 | 0.517 | 6 |
 
 The old version underestimated a competitor. The two faithful entries use only data
 up to the day being scored (backward differences and pH smoothed with the day and
-the two previous ones); an earlier version used np.gradient and a centred mean,
-which look at the next day and favoured them: with them, 0.715 and 0.538, computed
-with the previous fold splitter and kept only as a reference for what was
-withdrawn. Moreover, their procedure chose two breakpoints, that is three metabolic
+the two previous ones). With np.gradient and a centred mean, which look at the next
+day, they would reach 0.735 and 0.531 (`python analysis/33_benchmark_fiel.py
+--centred`). Moreover, their procedure chose two breakpoints, that is three metabolic
 phases, in 25 of 25 folds: the same number they report, on an industrial set they
-never saw. Since the VCD of this set is normalized over all cultures, the mu
-computed from it is a monotone proxy and not the true specific rate, so their
+never saw, although two is also the maximum the search allows. Since the VCD of this set is normalized over all cultures, the mu
+computed from it depends on the level and is not a monotone transform of the true
+specific rate, so their
 published breakpoints of 0.54 and -0.08 per day do not transfer.
 
 Qin et al. (2026) detect the switch with a RULE, their equation (14): the first
@@ -720,7 +720,7 @@ cross-validation done only on the training cultures. The nested procedure gives
 full model, differences of **+0.005** and **+0.006 (CI -0.010 to +0.028)**: the
 selection optimism is smaller than the width of any interval in this work. What the
 inner choice does not do is point to exactly four variables: it chose day + VCD +
-dVCD + pH in 5 of 25 folds, those plus pCO2 in 9, plus osmolality in 6 and the full
+dVCD + pH in 3 of 25 folds, those plus pCO2 in 14, plus osmolality in 3 and the full
 model in 5. The ladder stops paying off between four and six variables.
 
 Second: **no culture shifts on day 2, 3, 10, or 12 or later**. The day reference
@@ -729,7 +729,7 @@ the value the L2 penalty assigns to a level about which the likelihood says noth
 and an interval excluding 1 there is an artefact of the penalty and not evidence of
 risk. They cannot be read as odds ratios. Prediction does not depend on them:
 collapsing them into neighbours that do have events moves the AUC from day 4 by
--0.004 and the within-day AUC by +0.002.
+-0.003 and the within-day AUC by +0.001.
 
 Outputs: `outputs/tablas/34_anidada.csv`, `34_dias_eventos.csv`,
 `34_dias_colapsados.csv`.
@@ -872,8 +872,8 @@ code.
 
 **The operational question score is not a probability.** The product of the daily
 probabilities of not shifting, with day-4 measurements frozen, has a median of
-**0.952** while **0.416** of the cultures were still producing: a factor of 2.29,
-with the central half of the score between 0.82 and 0.99. It ranks well (AUC 0.828)
+**0.949** while **0.416** of the cultures were still producing: a factor of 2.28,
+with the central half of the score between 0.79 and 0.99. It ranks well (AUC 0.833)
 and is not a probability. The manuscript already said it was not calibrated; now it
 says how large the mismatch is and reserves the word probability for the daily risk
 of section 3.2, which is calibrated.
@@ -914,7 +914,7 @@ Outputs: `outputs/tablas/40_*.csv`.
 - Nested forward selection: **0.905** against 0.906 for the four fixed variables. pH
   comes out in 25 of 25 folds, VCD in 24 and the VCD change in 2.
 - Between repeats: SD 0.008 in the full model. With the folds already stratified,
-  day only scores 0.715 in all five repeats and 0.707 when averaged; within day it
+  day only scores 0.715 in all five repeats and 0.706 when averaged; within day it
   scores 0.443 per repeat against 0.372 pooling the five, so averaging repeats
   enlarges the stratification bias (from 0.057 to 0.128).
 - **32 of 43** re-productions start inside the kinetic window: the monotone switch

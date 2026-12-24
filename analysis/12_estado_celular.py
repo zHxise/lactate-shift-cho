@@ -3,9 +3,9 @@
 Where the idea comes from: in COSMIC-dFBA (Gopalakrishnan et al. 2024) the
 change of metabolic state is predicted with a simple logistic model from the
 bioreactor conditions (metabolites running out, oxygen and temperature). Here
-that idea is adapted to the lactate shift in fed-batch, with what Dr.
-Kontoravdi asked for: timing of the shift, what is associated with it,
-interpretability and 1-2 days of anticipation.
+that idea is adapted to the lactate shift in fed-batch, with what this project
+needs: timing of the shift, what is associated with it, interpretability and
+1-2 days of anticipation.
 
 WHAT IS MODELLED
 Each culture contributes one row per day while it has not yet shifted
@@ -37,8 +37,8 @@ VARIABLES (all known at prediction time)
   measurements seemed to add more than they do: VCD, which rises with time,
   absorbed the non-linear part of the day.
 - recipe: temperature of the day, whether the temperature dropped today, and
-  whether it drops tomorrow (the change is scheduled in advance; confirmed by
-  Dr. Kontoravdi).
+  whether it drops tomorrow (assumes the change is scheduled in advance, which
+  the dataset does not confirm; script 39 measures the cost of not knowing it).
 - measurements: VCD and its daily change, glutamine, glutamate, ammonium, pH,
   osmolality, glucose, pO2 and pCO2.
 - NOTHING about lactate is used: lactate defines the label, using it would be

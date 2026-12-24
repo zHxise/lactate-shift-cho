@@ -1,8 +1,8 @@
 """14 - Simple kinetic model of the lactate profile (step 3).
 
-Dr. Kontoravdi prefers a mechanistic and interpretable approach, and is
-interested in the lactate profile, not only in the shift day. This is the
-simplest model that meets that, following the logic of COSMIC-dFBA: the
+The approach here is mechanistic and interpretable, and the object is the
+lactate profile, not only the shift day. This is the simplest model that meets
+that, following the logic of COSMIC-dFBA: the
 metabolism of the culture is a mixture of two cell states, each with its own
 kinetics.
 

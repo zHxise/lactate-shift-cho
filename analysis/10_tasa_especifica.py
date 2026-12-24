@@ -1,9 +1,9 @@
 """10 - The shift defined with the specific lactate rate, not with concentration.
 
-Why: Dr. Kontoravdi pointed out that defining the shift with lactate
-concentration is "probably not" acceptable, and recommended Gopalakrishnan et
-al. (2024, COSMIC-dFBA), where metabolic changes are characterized with
-consumption and secretion rates, not with concentrations.
+Why: defining the shift on lactate concentration is hard to defend, because
+concentration mixes the per-cell rate with how many cells there are. In
+Gopalakrishnan et al. (2024, COSMIC-dFBA) metabolic changes are characterized
+with consumption and secretion rates, not with concentrations.
 
 The idea, with a lactate mass balance in fed-batch:
 

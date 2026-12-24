@@ -72,6 +72,12 @@ OUTPUT
    outputs/tablas/35_sesgo_simulado.csv
    outputs/tablas/35_sesgo_prediccion.csv
 
+NOTE. The figures quoted in this header are those that motivated the script,
+computed with scikit-learn 1.7.2. The current ones (1.9.1) are in the output
+tables and in the README.
+With them the simulation bounds the observed bias from above (0.196 against 0.128)
+rather than reproducing it.
+
 Run:  python analysis/35_sesgo_derivado.py
 
 Developed by Arturo Rodriguez.

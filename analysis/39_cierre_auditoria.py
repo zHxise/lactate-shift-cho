@@ -62,6 +62,10 @@ OUTPUT
    outputs/tablas/39_receta_futura.csv
    outputs/tablas/39_promedio_por_pliegue_todas.csv
 
+NOTE. The figures quoted in this header are those that motivated the script,
+computed with scikit-learn 1.7.2. The current ones (1.9.1) are in the output
+tables and in the README.
+
 Run:  python analysis/39_cierre_auditoria.py
       (about 10-20 min; part E refits eleven entries on 25 folds)
 

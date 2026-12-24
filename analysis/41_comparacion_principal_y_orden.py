@@ -37,6 +37,10 @@ OUTPUT
    outputs/tablas/41_reversibilidad_en_ventana.csv
 
 Needs scripts 10, 11, 16 and 40 beforehand.
+NOTE. The figures quoted in this header are those that motivated the script,
+computed with scikit-learn 1.7.2. The current ones (1.9.1) are in the output
+tables and in the README.
+
 Run:  python analysis/41_comparacion_principal_y_orden.py
 
 Developed by Arturo Rodriguez.

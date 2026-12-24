@@ -1,4 +1,4 @@
-"""21 - Internal trigger: the kinetic form of Dr. Kontoravdi's group (Kotidis 2019).
+"""21 - Internal trigger: the kinetic form of Kotidis et al. (2019).
 
 In Kotidis et al. (2019, Biotechnol Bioeng 116:1612, eq. 11), also used by Yu,
 del Rio Chanona and Kontoravdi (2026), the specific lactate rate is

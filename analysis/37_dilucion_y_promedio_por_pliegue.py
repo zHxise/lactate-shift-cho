@@ -52,6 +52,10 @@ OUTPUT
    outputs/tablas/37_dilucion.csv
    outputs/tablas/37_promedio_por_pliegue.csv
 
+NOTE. The figures quoted in this header are those that motivated the script,
+computed with scikit-learn 1.7.2. The current ones (1.9.1) are in the output
+tables and in the README.
+
 Run:  python analysis/37_dilucion_y_promedio_por_pliegue.py
 
 Developed by Arturo Rodriguez.

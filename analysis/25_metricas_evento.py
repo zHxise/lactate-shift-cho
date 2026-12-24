@@ -173,7 +173,7 @@ def auc_dependiente_del_tiempo(pp: pd.DataFrame, p: np.ndarray, horizonte: int =
                      recomputed here to publish it with the other time-to-event
                      metrics).
       horizonte = 2  cases: the shift occurs on day t or t+1 (anticipation of 1-2
-                     days, which is what Dr. Kontoravdi asked for).
+                     days, the horizon this work aims at).
                      Controls: still at risk after t+1.
 
     The marker is the risk of day t (h_t), computed only with data up to t: there is

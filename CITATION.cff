@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "lactateshift: detection and prediction of the lactate shift in CHO fed-batch cultures"
+abstract: >-
+  Python package and analysis code for detecting the lactate shift in mammalian
+  cell cultures and for the frozen evaluation protocol applied to 104 industrial
+  CHO fed-batch cultures.
+type: software
+authors:
+  - family-names: "Rodríguez Angulo"
+    given-names: "Braulio Arturo"
+    affiliation: "Escuela Nacional de Ciencias Biológicas, Instituto Politécnico Nacional"
+repository-code: "https://github.com/zHxise/lactate-shift-cho"
+license: MIT
+version: "0.1.0"
+keywords:
+  - CHO cells
+  - lactate metabolism
+  - fed-batch
+  - model evaluation
+  - discrete-time survival analysis

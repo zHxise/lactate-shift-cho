@@ -21,7 +21,7 @@ classifiers = [
 dependencies = ["numpy>=1.24", "pandas>=2.0"]
 
 [project.optional-dependencies]
-analysis = ["openpyxl>=3.1", "matplotlib>=3.7", "scikit-learn>=1.3", "lifelines>=0.27", "shap>=0.44"]
+analysis = ["openpyxl>=3.1", "matplotlib>=3.7", "scikit-learn>=1.8", "lifelines>=0.27", "shap>=0.44"]
 dev = ["pytest>=7.0", "pytest-cov>=4.0"]
 
 [project.urls]

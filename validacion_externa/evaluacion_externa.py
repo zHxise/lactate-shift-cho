@@ -193,7 +193,7 @@ def az_diseno() -> None:
 
     c15 = import_module("15_correcciones_auditoria")
     est = import_module("12_estado_celular")
-    c22 = import_module("22_preguntas_kontoravdi")
+    c22 = import_module("22_preguntas_abiertas")
     raw = cargar("Raw Data")
     raw_l, _ = c15.qc_gases(raw)
     et = pd.read_csv(TABLAS / "etiquetas_evento_tasa.csv", index_col="cult")

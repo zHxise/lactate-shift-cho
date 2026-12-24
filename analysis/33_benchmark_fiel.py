@@ -25,7 +25,8 @@ it turns out that one of the two was wrongly described.
 
    NOTE on mu: the VCD of this set is min-max normalized over the whole set, so
    mu' = (dVCD_n/dt)/VCD_n is NOT the real specific rate (the shift of the
-   minimum does not cancel). It is a monotone proxy within each culture. That is
+   minimum does not cancel): it depends on the level and is not a monotone
+   transform of it. That is
    why the published breaks of 0.54 and -0.08 /day cannot be transferred and are
    re-estimated here, which is what their own procedure requires.
 
@@ -69,6 +70,8 @@ OUTPUT
    outputs/tablas/33_quiebres_ben_yahia.csv
 
 Run:  python analysis/33_benchmark_fiel.py
+      python analysis/33_benchmark_fiel.py --centred   # for comparison only: centred
+      differences, which look one day ahead; writes 33_benchmark_centrado.csv
 
 Developed by Arturo Rodriguez.
 """
@@ -101,6 +104,7 @@ N_SPLITS = 5
 N_REPS = 5
 SEP_MINIMA = 0.2       # |BP1 - BP2| > 0.2, Ben Yahia's constraint
 ALFA_F = 0.05          # 95% F test, as they do
+CENTRADO = "--centred" in sys.argv[1:]   # look-ahead variant, for comparison only
 
 
 # --------------------------------------------------------------- Ben Yahia
@@ -177,12 +181,14 @@ def diferencia_hacia_atras(v, d):
     A centred difference (np.gradient) would use day t+1, which does not yet exist
     when day t is scored: it is information from the future.
     """
+    if CENTRADO:
+        return np.gradient(v, d)
     return np.concatenate([[np.nan], np.diff(v) / np.diff(d)])
 
 
 def suaviza_hacia_atras(s):
     """Moving average of days t-2, t-1 and t (never t+1)."""
-    return s.rolling(3, min_periods=1).mean()
+    return s.rolling(3, min_periods=1, center=CENTRADO).mean()
 
 
 def arma_mu_y_q(raw_l, pp):
@@ -397,6 +403,9 @@ def main() -> None:
     print("\n=== The weight of the within-day AUC average ===")
     print(pesos.round(4).to_string(index=False))
 
+    if CENTRADO:
+        res.round(5).to_csv(TABLAS / "33_benchmark_centrado.csv", index=False)
+        return
     res.round(5).to_csv(TABLAS / "33_benchmark_fiel.csv", index=False)
     pesos.round(5).to_csv(TABLAS / "33_peso_metrica.csv", index=False)
     quiebres.round(5).to_csv(TABLAS / "33_quiebres_ben_yahia.csv", index=False)

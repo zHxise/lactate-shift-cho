@@ -28,7 +28,7 @@ B. WHICH CULTURES ARE EXCLUDED (and why it changes)
    outcome is already in the data". Reviewing the 16 excluded ones, 15 have
    their lactate maximum exactly on day 4: at the close of day 4 NO drop has
    been seen yet (the first lower sample is that of day 5). Predicting them is
-   anticipating by one day, which Dr. Kontoravdi considers useful (1-2 days).
+   anticipating by one day, which is inside the useful horizon (1-2 days).
    Also, 11 of those 16 have an early temperature change: excluding them biased
    the set against a specific recipe. New criterion: a culture is excluded only
    if the drop is already visible inside the window, that is, if the shift day
